@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
+    // 85 is used by the game cards (sharper than the default 75).
+    qualities: [75, 85],
     remotePatterns: [
       {
         protocol: "https",

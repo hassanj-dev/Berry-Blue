@@ -14,14 +14,14 @@ export function MenuButton({ label }: { label: string }) {
       aria-expanded={open}
       aria-controls="site-sidebar"
       onClick={toggleSidebar}
-      className="order-1 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-foreground/10"
+      className="order-1 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none"
     >
       {open ? (
-        <PanelLeftClose size={22} strokeWidth={1.75} aria-hidden="true" className="max-lg:hidden" />
+        <PanelLeftClose size={18} strokeWidth={1.75} aria-hidden="true" className="max-lg:hidden" />
       ) : (
-        <PanelLeft size={22} strokeWidth={1.75} aria-hidden="true" />
+        <PanelLeft size={18} strokeWidth={1.75} aria-hidden="true" />
       )}
-      <X size={22} aria-hidden="true" className={open ? "lg:hidden" : "hidden"} />
+      <X size={18} aria-hidden="true" className={open ? "lg:hidden" : "hidden"} />
     </button>
   );
 }

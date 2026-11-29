@@ -6,8 +6,10 @@ import sharp from "sharp";
 import { createSecretClient } from "./supabase";
 
 const BUCKET = "thumbnails";
-const WIDTH = 400;
-const HEIGHT = 300;
+// The longest side. 400 x 300 was too small: the cards and the banner are bigger than that, so the
+// image was stretched and looked blurry. The picture keeps its own shape; the site crops it when showing.
+const WIDTH = 800;
+const HEIGHT = 800;
 const PAGE_SIZE = 1000;
 const CONCURRENCY = 3;
 const TIMEOUT_MS = 10_000;
@@ -141,11 +143,11 @@ async function downloadImage(source: string): Promise<Buffer> {
 async function convert(input: Buffer) {
   const base = sharp(input, { limitInputPixels: 50_000_000 })
     .rotate()
-    .resize(WIDTH, HEIGHT, { fit: "cover" });
+    .resize(WIDTH, HEIGHT, { fit: "inside", withoutEnlargement: true });
 
   const [webp, avif] = await Promise.all([
-    base.clone().webp({ quality: 80 }).toBuffer(),
-    base.clone().avif({ quality: 50 }).toBuffer(),
+    base.clone().webp({ quality: 85 }).toBuffer(),
+    base.clone().avif({ quality: 55 }).toBuffer(),
   ]);
 
   return { webp, avif };

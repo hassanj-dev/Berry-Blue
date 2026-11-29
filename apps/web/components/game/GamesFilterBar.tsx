@@ -1,10 +1,12 @@
 import { Check, X } from "lucide-react";
 import Link from "next/link";
 import type { Category } from "@berryblue/shared";
+import { CategorySearch, type CategorySearchItem } from "@/components/game/CategorySearch";
 import { FilterMenu } from "@/components/game/FilterMenu";
 import { t } from "@/i18n";
 import { cn } from "@/lib/cn";
 import { DEVICES, SORTS, gamesHref, type GamesFilters, type SortName } from "@/lib/games-query";
+import type { TagCategory } from "@/lib/tag-categories";
 import type { TagOption } from "@/lib/tags";
 
 type GamesFilterBarProps = {
@@ -12,6 +14,8 @@ type GamesFilterBarProps = {
   filters: GamesFilters;
   categories: Category[];
   tags: TagOption[];
+  // Poki-style categories made from tags. They are not in the sidebar, only here and on /categories.
+  tagCategories?: TagCategory[];
 };
 
 function Option({ href, active, label }: { href: string; active: boolean; label: string }) {
@@ -57,9 +61,31 @@ export function SortMenu({
 }
 
 // A new filter never keeps the old page number, so it starts again at page 1.
-export function GamesFilterBar({ sort, filters, categories, tags }: GamesFilterBarProps) {
+export function GamesFilterBar({
+  sort,
+  filters,
+  categories,
+  tags,
+  tagCategories = [],
+}: GamesFilterBarProps) {
   const category = categories.find((c) => c.slug === filters.category);
-  const tagName = filters.tag?.replace(/-/g, " ");
+  const tagCategory = tagCategories.find((c) => c.slug === filters.tag);
+  const tagName = tagCategory?.name ?? filters.tag?.replace(/-/g, " ");
+
+  // A tag category with the same slug as a sidebar category is listed once (as the sidebar category).
+  const mainSlugs = new Set(categories.map((c) => c.slug));
+  const extraCategories = tagCategories.filter((c) => !mainSlugs.has(c.slug));
+
+  const searchItems: CategorySearchItem[] = [
+    ...categories.map((c) => ({
+      label: c.name,
+      href: gamesHref({ ...filters, sort, category: c.slug }),
+    })),
+    ...extraCategories.map((c) => ({
+      label: c.name,
+      href: gamesHref({ ...filters, sort, tag: c.slug }),
+    })),
+  ];
 
   const applied: { name: string; href: string }[] = [];
   if (category) {
@@ -81,7 +107,7 @@ export function GamesFilterBar({ sort, filters, categories, tags }: GamesFilterB
   return (
     <section aria-label={t("games.filters.label")} className="flex flex-col gap-3">
       <div className="relative flex flex-wrap items-center gap-2">
-        {categories.length > 0 && (
+        {(categories.length > 0 || extraCategories.length > 0) && (
           <FilterMenu label={t("games.filters.category")}>
             <Option
               href={gamesHref({ ...filters, sort, category: undefined })}
@@ -96,6 +122,34 @@ export function GamesFilterBar({ sort, filters, categories, tags }: GamesFilterB
                 label={c.name}
               />
             ))}
+            {extraCategories.length > 0 && (
+              <li
+                role="presentation"
+                className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted"
+              >
+                More categories
+              </li>
+            )}
+            {extraCategories.map((c) => (
+              <Option
+                key={c.slug}
+                href={gamesHref({
+                  ...filters,
+                  sort,
+                  tag: filters.tag === c.slug ? undefined : c.slug,
+                })}
+                active={filters.tag === c.slug}
+                label={c.name}
+              />
+            ))}
+            <li>
+              <Link
+                href="/categories"
+                className="flex min-h-10 items-center rounded-lg px-3 text-sm text-brand hover:underline"
+              >
+                Browse all categories &rarr;
+              </Link>
+            </li>
           </FilterMenu>
         )}
 
@@ -127,6 +181,8 @@ export function GamesFilterBar({ sort, filters, categories, tags }: GamesFilterB
             ))}
           </FilterMenu>
         )}
+
+        {searchItems.length > 0 && <CategorySearch items={searchItems} />}
 
         <div className="max-sm:hidden sm:ml-auto">
           <SortMenu sort={sort} filters={filters} />

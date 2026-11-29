@@ -1,6 +1,6 @@
 // Tells the public site to drop its cached copy, so an admin change shows up right away.
 // Needs WEB_URL and REVALIDATE_SECRET in the admin .env.local (the same secret as in the site).
-export async function refreshSite(tags: Array<"games" | "banners">) {
+export async function refreshSite(tags: Array<"games" | "banners" | "categories">) {
   const base = process.env.WEB_URL;
   const secret = process.env.REVALIDATE_SECRET;
 

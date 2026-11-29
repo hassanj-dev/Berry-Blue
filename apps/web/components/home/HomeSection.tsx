@@ -68,7 +68,7 @@ const LIST = {
 } as const;
 
 // Card width on each screen, so the browser downloads the right image size.
-const SIZES = "(min-width: 1280px) 16vw, (min-width: 1024px) 17vw, (min-width: 768px) 26vw, 160px";
+const SIZES = "(min-width: 1280px) 24vw, (min-width: 1024px) 26vw, (min-width: 768px) 38vw, 240px";
 
 export async function HomeSection({ section }: { section: HomeSectionConfig }) {
   const games = await getSectionGames(section);

@@ -7,7 +7,7 @@ export function Logo({ className = "" }: { className?: string }) {
     <Link
       href="/"
       aria-label={siteConfig.name}
-      className={"flex items-center text-lg " + className}
+      className={"flex shrink-0 items-center text-lg " + className}
     >
       {/* Dark theme (default): white wordmark */}
       <Image
@@ -16,7 +16,7 @@ export function Logo({ className = "" }: { className?: string }) {
         width={658}
         height={194}
         priority
-        className="h-[1.75em] w-auto [html[data-theme=light]_&]:hidden"
+        className="h-[1.5em] w-auto max-w-none shrink-0 [html[data-theme=light]_&]:hidden"
       />
       {/* Light theme: dark wordmark */}
       <Image
@@ -26,7 +26,7 @@ export function Logo({ className = "" }: { className?: string }) {
         width={658}
         height={189}
         priority
-        className="hidden h-[1.75em] w-auto [html[data-theme=light]_&]:block"
+        className="hidden h-[1.5em] w-auto max-w-none shrink-0 [html[data-theme=light]_&]:block"
       />
     </Link>
   );

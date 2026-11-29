@@ -10,7 +10,7 @@
   --border: #26262a;
   --border-strong: #6b6b75;
   --subtle: #80808b;
-  --muted: #9a9aa3;
+  --muted: #a1a1aa;
 
   /* --primary fills buttons and the play chip (white text on it). */
   --primary: #0000ff;
@@ -18,7 +18,7 @@
   --primary-foreground: #ffffff;
 
   /* --brand is the blue you can read on dark: text, icons, active tab, focus ring. */
-  --brand: #7a85ff;
+  --brand: #5566ff;
   --brand-foreground: #0e0e10;
   --accent: var(--brand);
 }

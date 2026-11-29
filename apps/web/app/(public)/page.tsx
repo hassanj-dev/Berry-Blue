@@ -12,7 +12,6 @@ import {
   ACTION_GAMES,
   BEAUTY_GAMES,
   BRAIN_GAMES,
-  FIGHTING_GAMES,
   MULTIPLAYER_GAMES,
   NEW_GAMES,
   RACING_GAMES,
@@ -72,9 +71,6 @@ export default function HomePage() {
         <CategoriesSection />
       </Suspense>
 
-      {/* 9. Action games (8) */}
-      <Section section={ACTION_GAMES} />
-
       {/* 10. Top 10 most played */}
       <Suspense fallback={<GameShelfSkeleton />}>
         <GameShelf shelf="popular" limit={10} ranked title="Top 10 most played" />
@@ -83,13 +79,11 @@ export default function HomePage() {
       {/* 11. Beauty games (8) */}
       <Section section={BEAUTY_GAMES} />
 
-      {/* 12. Sports games (8) */}
+      {/* Extra sections (not in the numbered list): delete these two lines to remove them. */}
+      <Section section={ACTION_GAMES} />
       <Section section={SPORTS_GAMES} />
 
-      {/* 13. Fighting games (8) */}
-      <Section section={FIGHTING_GAMES} />
-
-      {/* 13. Random game + Back to top */}
+      {/* Random game + Back to top */}
       <HomeFooterActions />
     </main>
   );

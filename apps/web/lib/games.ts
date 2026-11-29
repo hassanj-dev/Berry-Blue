@@ -7,6 +7,7 @@ import {
 } from "@berryblue/shared";
 import { PAGE_SIZE, type GamesFilters, type SortName } from "@/lib/games-query";
 import { createPublicClient } from "@/lib/supabase/public";
+import { findTagCategories, searchTagCandidates } from "@/lib/tag-categories";
 
 export type ShelfName = SortName;
 
@@ -364,9 +365,26 @@ export async function getRandomSlug(excludeSlug?: string): Promise<string | null
 
 // ---------- Categories ----------
 
+// Order of the category lists (sidebar, home, chips): Action first, ".io games" in the middle, the rest A to Z.
+// The database sorts by name, and a name that starts with a dot would land above Action.
+const FIRST_CATEGORY = "action";
+const CENTER_CATEGORY = "io";
+
+function sortCategories(list: Category[]): Category[] {
+  const first = list.find((category) => category.slug === FIRST_CATEGORY);
+  const center = list.find((category) => category.slug === CENTER_CATEGORY);
+  const rest = list
+    .filter((category) => category !== first && category !== center)
+    .sort((a, b) => a.name.localeCompare(b.name, "en"));
+  if (center) rest.splice(Math.floor(rest.length / 2), 0, center);
+  return first ? [first, ...rest] : rest;
+}
+
 async function loadCategories(): Promise<Category[]> {
   "use cache";
-  cacheLife({ stale: 30, revalidate: 3600, expire: 86400 });
+  // Short on purpose: a category added in the database must show in the sidebar and on the home page soon.
+  cacheLife({ stale: 30, revalidate: 300, expire: 3600 });
+  cacheTag("categories");
 
   const supabase = createPublicClient();
 
@@ -384,7 +402,7 @@ async function loadCategories(): Promise<Category[]> {
     }
   }
 
-  return categories;
+  return sortCategories(categories);
 }
 
 export async function getCategories(): Promise<Category[]> {
@@ -521,13 +539,15 @@ export async function searchGames(query: string, limit = LISTING_LIMIT): Promise
     const found = parseRows(byTitle.data);
 
     // Tags are lowercase with dashes ("word-puzzle"), so "word puzzle" is tried as that tag.
-    const tag = q.replace(/\s+/g, "-");
+    // "animal games" finds the tag "animal": the typed words and the matching tag categories are tried.
+    const tagMatches = await findTagCategories(q);
+    const tags = [...new Set([...searchTagCandidates(q), ...tagMatches.map((c) => c.slug)])];
     if (SLUG_PATTERN.test(tag)) {
       const byTag = await supabase
         .from("games")
         .select(GAME_COLUMNS)
         .eq("is_published", true)
-        .contains("tags", [tag])
+        .overlaps("tags", tags)
         .order("play_count", { ascending: false })
         .order("id")
         .limit(limit);

@@ -101,3 +101,68 @@ export async function removeUploadedImage(spec: ImageSpec, url: string | null | 
   const { error } = await createSecretClient().storage.from(spec.bucket).remove([path]);
   if (error) console.warn("could not remove old image:", error.message);
 }
+
+// ---------- Preview video (MP4 / WebM) ----------
+
+const MAX_VIDEO_BYTES = 12 * 1024 * 1024;
+const VIDEO_TYPES: Record<string, "mp4" | "webm"> = { "video/mp4": "mp4", "video/webm": "webm" };
+export const PREVIEW_BUCKET = "previews";
+
+// The first bytes say what the file really is (the browser's file type can be wrong or faked).
+function videoKind(bytes: Uint8Array): "mp4" | "webm" | null {
+  if (bytes.length > 12 && String.fromCharCode(...bytes.slice(4, 8)) === "ftyp") return "mp4";
+  if (
+    bytes.length > 4 &&
+    bytes[0] === 0x1a &&
+    bytes[1] === 0x45 &&
+    bytes[2] === 0xdf &&
+    bytes[3] === 0xa3
+  ) {
+    return "webm";
+  }
+  return null;
+}
+
+// Uploads the video as it is (no re-encoding). Returns the public URL.
+export async function uploadPreviewVideo(file: File, gameId: string): Promise<string> {
+  if (file.size > MAX_VIDEO_BYTES) throw new UserError("The video must be smaller than 12 MB.");
+  const declared = VIDEO_TYPES[file.type];
+  if (!declared) throw new UserError("Use an MP4 or WebM video.");
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  if (videoKind(buffer) !== declared)
+    throw new UserError("That file could not be read as a video.");
+
+  const hash = createHash("sha256").update(buffer).digest("hex").slice(0, 12);
+  const path = `games/${gameId}/manual-${hash}.${declared}`;
+
+  const storage = createSecretClient().storage.from(PREVIEW_BUCKET);
+  const { error } = await storage.upload(path, buffer, {
+    contentType: file.type,
+    // The name contains a hash of the content, so a file never changes.
+    cacheControl: "31536000",
+    upsert: true,
+  });
+  if (error) {
+    console.error("video upload failed:", error.message);
+    throw new UserError("Could not upload the video. Try again.");
+  }
+
+  return storage.getPublicUrl(path).data.publicUrl;
+}
+
+// Best effort: deletes a video that THIS admin tool uploaded earlier. Anything else is left alone.
+export async function removeUploadedVideo(url: string | null | undefined) {
+  if (!url) return;
+
+  const marker = `/storage/v1/object/public/${PREVIEW_BUCKET}/`;
+  const at = url.indexOf(marker);
+  if (at === -1) return;
+
+  const path = decodeURIComponent(url.slice(at + marker.length));
+  const name = path.split("/").pop() ?? "";
+  if (!name.startsWith("manual-")) return;
+
+  const { error } = await createSecretClient().storage.from(PREVIEW_BUCKET).remove([path]);
+  if (error) console.warn("could not remove old video:", error.message);
+}

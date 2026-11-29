@@ -46,9 +46,11 @@
   "nav": {
     "main": "Main navigation",
     "menu": "Menu",
+    "closeMenu": "Close menu",
+    "more": "More",
     "bottom": "Bottom navigation",
     "home": "Home",
-    "games": "Games",
+    "games": "All games",
     "search": "Search",
     "favorites": "Favorites",
     "categories": "Categories"
@@ -56,7 +58,7 @@
   "search": {
     "title": "Search games",
     "label": "Search games",
-    "placeholder": "Search",
+    "placeholder": "Search games...",
     "tooShort": "Type at least 2 letters to search",
     "suggestions": "Search suggestions",
     "error": "Search is not working right now. Please try again.",

@@ -141,7 +141,7 @@ export function SearchBox() {
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        className="h-10 w-full rounded-lg border border-border bg-surface pl-11 pr-4 text-sm transition-colors placeholder:text-muted hover:bg-foreground/5 focus:border-border-strong focus:bg-foreground/5 md:h-11"
+        className="h-10 w-full rounded-lg border border-border bg-surface pl-11 pr-4 text-sm transition-colors placeholder:text-muted hover:bg-foreground/5 focus:border-primary focus:bg-foreground/5 focus:ring-1 focus:ring-primary focus-visible:outline-none md:h-11"
       />
 
       {visible ? (

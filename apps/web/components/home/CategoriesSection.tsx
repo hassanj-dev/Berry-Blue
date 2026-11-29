@@ -5,6 +5,7 @@ import { categoryIcons } from "@/components/layout/category-icons";
 import { SectionFrame } from "@/components/home/HomeSection";
 import { getCategories } from "@/lib/games";
 
+// The home page shows this many; "View all" opens the games page, where every category is listed.
 const MAX_CATEGORIES = 8;
 
 // Small demo pictures (public/categories/<slug>.svg). To use a real picture, put a square image in
@@ -16,13 +17,11 @@ const CATEGORY_IMAGES: Record<string, string> = {
   arcade: "/categories/arcade.svg",
   beauty: "/categories/beauty.svg",
   casual: "/categories/casual.svg",
-  fighting: "/categories/fighting.svg",
   multiplayer: "/categories/multiplayer.svg",
   puzzle: "/categories/puzzle.svg",
   racing: "/categories/racing.svg",
   sports: "/categories/sports.svg",
   strategy: "/categories/strategy.svg",
-  word: "/categories/word.svg",
 };
 
 export async function CategoriesSection() {
@@ -34,7 +33,7 @@ export async function CategoriesSection() {
       id="categories"
       title="All categories"
       icon={LayoutGrid}
-      iconClass="text-teal-400"
+      iconClass="text-muted"
       href="/games"
     >
       <ul className="scroll-row -mx-4 flex scroll-px-4 snap-x gap-2.5 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:scroll-px-0 md:grid-cols-4 md:gap-3 md:overflow-visible md:px-0 md:pb-0">

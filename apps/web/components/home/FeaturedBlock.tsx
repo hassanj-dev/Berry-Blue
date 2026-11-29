@@ -2,7 +2,7 @@ import { GameCard } from "@/components/game/GameCard";
 import { HeroVideoBanner } from "@/components/home/HeroVideoBanner";
 import type { Game } from "@/lib/games";
 
-const SIZES = "(min-width: 1280px) 16vw, (min-width: 768px) 26vw, 144px";
+const SIZES = "(min-width: 1280px) 24vw, (min-width: 768px) 38vw, 220px";
 
 // One video banner and up to 4 cards, used by "Featured games" and "Play together".
 // Phone: banner, then the cards in a scroll row. Tablet: banner, then 4 cards in a row.

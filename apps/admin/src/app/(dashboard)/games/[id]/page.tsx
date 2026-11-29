@@ -24,10 +24,17 @@ export default async function EditGamePage({ params }: Props) {
     .order("name");
   if (categoriesError) throw new Error(`categories failed: ${categoriesError.message}`);
 
+  // Tag suggestions. If the tag_categories table is missing, the form still works without them.
+  const { data: tagRows, error: tagsError } = await supabase
+    .from("tag_categories")
+    .select("slug, name")
+    .order("name");
+  if (tagsError) console.error("tag categories failed:", tagsError.message);
+
   const { data, error } = await supabase
     .from("games")
     .select(
-      "id, slug, title, description, meta_title, meta_description, thumbnail_url, thumb_focus_x, category_id, tags",
+      "id, slug, title, description, meta_title, meta_description, thumbnail_url, preview_url, thumb_focus_x, category_id, tags",
     )
     .eq("id", id)
     .maybeSingle();
@@ -47,11 +54,13 @@ export default async function EditGamePage({ params }: Props) {
           metaTitle: (data.meta_title as string | null) ?? "",
           metaDescription: (data.meta_description as string | null) ?? "",
           thumbnailUrl: data.thumbnail_url as string,
+          previewUrl: (data.preview_url as string | null) ?? "",
           thumbFocusX: (data.thumb_focus_x as number | null) ?? 50,
           categoryId: (data.category_id as string | null) ?? "",
           tags: ((data.tags as string[] | null) ?? []).join(", "),
         }}
         categories={(categoryRows ?? []) as { id: string; name: string }[]}
+        tagOptions={(tagRows ?? []) as { slug: string; name: string }[]}
       />
     </div>
   );

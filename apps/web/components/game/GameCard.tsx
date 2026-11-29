@@ -36,7 +36,7 @@ const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFra
 
 // Cards in the normal grid: 2 columns on phones (about 44% of the screen), 3 from 768px, 4 from 1280px.
 const CARD_SIZES =
-  "(min-width: 1280px) 19vw, (min-width: 1024px) 25vw, (min-width: 768px) 30vw, 46vw";
+  "(min-width: 1280px) 26vw, (min-width: 1024px) 32vw, (min-width: 768px) 42vw, 60vw";
 
 // Ranks 1 to 3 get a hexagon medal with a ribbon (gold, silver, bronze).
 // Ranks 4 and up get no badge.
@@ -137,6 +137,7 @@ export function GameCard({ game, priority = false, sizes = CARD_SIZES, rank }: G
         alt=""
         fill
         sizes={sizes}
+        quality={85}
         priority={priority}
         className="card-thumb object-cover"
         style={{ objectPosition: `${game.thumbFocusX ?? 50}% 50%` }}
@@ -169,9 +170,9 @@ export function GameCard({ game, priority = false, sizes = CARD_SIZES, rank }: G
         </div>
       ) : null}
 
-      <div className="z-[1] flex flex-col gap-1.5 bg-linear-to-t from-black/90 via-black/55 to-transparent p-3 pt-14 md:p-3.5 md:pt-14">
+      <div className="z-[1] flex flex-col gap-1.5 bg-linear-to-t from-black/70 via-black/25 to-transparent p-3 pt-12 md:p-3.5 md:pt-12">
         <div className="card-info flex flex-col gap-1.5">
-          <h3 className="line-clamp-2 text-sm font-medium leading-snug text-white">
+          <h3 className="line-clamp-2 text-sm font-medium leading-snug text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">
             <Link
               href={"/game/" + game.slug}
               aria-label={t("card.playAria", { title: game.title })}
@@ -182,12 +183,12 @@ export function GameCard({ game, priority = false, sizes = CARD_SIZES, rank }: G
           </h3>
 
           <div className="flex items-center gap-2">
-            <span className="min-w-0 truncate rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium capitalize leading-none text-white">
+            <span className="min-w-0 truncate rounded-full bg-black/35 px-2.5 py-1 text-[11px] backdrop-blur-sm font-medium capitalize leading-none text-white">
               {game.categorySlug}
             </span>
             {hasStats ? (
-              <span className="flex shrink-0 items-center gap-1 text-xs font-medium tabular-nums text-white sm:hidden">
-                <PlayIcon size={12} />
+              <span className="flex shrink-0 items-center gap-1 text-[10px] font-medium tabular-nums text-white sm:hidden">
+                <PlayIcon size={10} />
                 {compact.format(game.playCount ?? 0)}
               </span>
             ) : null}

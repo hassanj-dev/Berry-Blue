@@ -7,6 +7,7 @@ import { Pagination } from "@/components/game/Pagination";
 import { t } from "@/i18n";
 import { getCategories, getGamesPage } from "@/lib/games";
 import { PAGE_SIZE, parseGamesQuery, type GamesFilters, type SortName } from "@/lib/games-query";
+import { getAllTagCategories } from "@/lib/tag-categories";
 import { getTags } from "@/lib/tags";
 
 export const metadata: Metadata = {
@@ -18,7 +19,7 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export default function GamesPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <main>
-      <h1 className="text-2xl font-bold md:text-4xl">{t("games.title")}</h1>
+      <h1 className="text-xl font-bold md:text-3xl">{t("games.title")}</h1>
       <div className="mt-4">
         <Suspense fallback={<GamesGridSkeleton />}>
           <GamesContent searchParams={searchParams} />
@@ -30,13 +31,21 @@ export default function GamesPage({ searchParams }: { searchParams: SearchParams
 
 async function GamesContent({ searchParams }: { searchParams: SearchParams }) {
   const query = parseGamesQuery(await searchParams);
-  const [categories, tags] = await Promise.all([getCategories(), getTags()]);
+  const [categories, tags, tagCategories] = await Promise.all([
+    getCategories(),
+    getTags(),
+    getAllTagCategories(),
+  ]);
 
   // Only values that really exist reach the database (and the cache).
   const filters: GamesFilters = {
     category: categories.some((c) => c.slug === query.category) ? query.category : undefined,
     device: query.device,
-    tag: tags.some((option) => option.tag === query.tag) ? query.tag : undefined,
+    tag:
+      tags.some((option) => option.tag === query.tag) ||
+      tagCategories.some((option) => option.slug === query.tag)
+        ? query.tag
+        : undefined,
   };
   const hasFilters = Boolean(filters.category || filters.device || filters.tag);
 
@@ -45,7 +54,13 @@ async function GamesContent({ searchParams }: { searchParams: SearchParams }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <GamesFilterBar sort={sort} filters={filters} categories={categories} tags={tags} />
+      <GamesFilterBar
+        sort={sort}
+        filters={filters}
+        categories={categories}
+        tags={tags}
+        tagCategories={tagCategories}
+      />
       <ResultsBody
         sort={sort}
         page={page}
@@ -90,7 +105,7 @@ function ResultsBody({
               <SortMenu sort={sort} filters={filters} variant="plain" />
             </div>
           </div>
-          <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {result.games.map((game, index) => (
               <li key={game.id}>
                 <GameCard game={game} priority={index < 4} />
@@ -106,7 +121,10 @@ function ResultsBody({
 
 function GamesGridSkeleton() {
   return (
-    <div aria-hidden="true" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div
+      aria-hidden="true"
+      className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+    >
       {Array.from({ length: PAGE_SIZE }, (_, i) => (
         <GameCardSkeleton key={i} />
       ))}

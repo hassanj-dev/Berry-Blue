@@ -1,18 +1,40 @@
 import {
+  BookOpen,
+  CircleHelp,
+  FileText,
   Flame,
   Heart,
   House,
+  Info,
   LayoutGrid,
+  Mail,
   Moon,
+  Newspaper,
   Play,
   Search,
+  ShieldCheck,
   Sparkles,
   Sun,
   ThumbsUp,
   type LucideIcon,
 } from "lucide-react";
 
-export type IconName = "home" | "grid" | "search" | "heart" | "sun" | "moon" | "flame" | "sparkles";
+export type IconName =
+  | "home"
+  | "grid"
+  | "search"
+  | "heart"
+  | "sun"
+  | "moon"
+  | "flame"
+  | "sparkles"
+  | "info"
+  | "mail"
+  | "news"
+  | "book"
+  | "help"
+  | "shield"
+  | "file";
 
 const icons: Record<IconName, LucideIcon> = {
   home: House,
@@ -23,16 +45,23 @@ const icons: Record<IconName, LucideIcon> = {
   moon: Moon,
   flame: Flame,
   sparkles: Sparkles,
+  info: Info,
+  mail: Mail,
+  news: Newspaper,
+  book: BookOpen,
+  help: CircleHelp,
+  shield: ShieldCheck,
+  file: FileText,
 };
 
-type IconProps = { name: IconName; size?: number; filled?: boolean };
+type IconProps = { name: IconName; size?: number; filled?: boolean; strokeWidth?: number };
 
-export function Icon({ name, size = 20, filled = false }: IconProps) {
+export function Icon({ name, size = 20, filled = false, strokeWidth = 1.5 }: IconProps) {
   const Component = icons[name];
   return (
     <Component
       size={size}
-      strokeWidth={1.5}
+      strokeWidth={strokeWidth}
       fill={filled ? "currentColor" : "none"}
       aria-hidden="true"
     />

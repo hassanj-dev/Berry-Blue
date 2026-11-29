@@ -3,7 +3,7 @@ import { revalidateTag } from "next/cache";
 
 // The admin app calls this after a change, so the site shows it right away
 // instead of waiting for the cache to run out.
-const ALLOWED_TAGS = new Set(["games", "banners"]);
+const ALLOWED_TAGS = new Set(["games", "banners", "categories"]);
 
 function sameSecret(received: string, expected: string) {
   const a = Buffer.from(received);

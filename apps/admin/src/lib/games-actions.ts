@@ -9,7 +9,9 @@ import {
   isRealFile,
   processAndUpload,
   removeUploadedImage,
+  removeUploadedVideo,
   thumbnailImage,
+  uploadPreviewVideo,
 } from "@/lib/image-upload";
 import { refreshSite } from "@/lib/refresh-site";
 import { createSecretClient } from "@/lib/supabase/secret";
@@ -54,7 +56,7 @@ export async function setPublished(formData: FormData) {
   }
 }
 
-// ---------- Edit a game (title, description, SEO fields, thumbnail) ----------
+// ---------- Edit a game (title, description, SEO fields, thumbnail, preview video) ----------
 
 export type EditGameState = { error: string | null };
 
@@ -83,6 +85,18 @@ const editSchema = z.object({
         return false;
       }
     }, "The thumbnail link must start with https://"),
+  previewUrl: z
+    .string()
+    .trim()
+    .max(2048, "The video link is too long.")
+    .refine((value) => {
+      if (value === "") return true;
+      try {
+        return new URL(value).protocol === "https:";
+      } catch {
+        return false;
+      }
+    }, "The video link must start with https://"),
 });
 
 // "Word Puzzle, kids" -> ["word-puzzle", "kids"]. Same shape the site uses for tags.
@@ -115,6 +129,7 @@ export async function updateGame(_prev: EditGameState, formData: FormData): Prom
     thumbFocusX: text(formData, "thumbFocusX") || "50",
     tags: text(formData, "tags"),
     thumbnailUrl: text(formData, "thumbnailUrl"),
+    previewUrl: text(formData, "previewUrl"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
 
@@ -125,7 +140,7 @@ export async function updateGame(_prev: EditGameState, formData: FormData): Prom
 
   const { data: current, error: loadError } = await supabase
     .from("games")
-    .select("thumbnail_url")
+    .select("thumbnail_url, preview_url")
     .eq("id", input.gameId)
     .maybeSingle();
   if (loadError || !current) return { error: "That game was not found." };
@@ -149,6 +164,27 @@ export async function updateGame(_prev: EditGameState, formData: FormData): Prom
     return { error: "Could not process the image." };
   }
 
+  // Preview video: a new file wins over a pasted link. "Remove" clears it. Otherwise it stays as it is.
+  const currentPreview = (current.preview_url as string | null) ?? null;
+  const video = formData.get("previewVideo");
+  let newPreview: string | null | undefined; // undefined = unchanged
+  let uploadedVideo = false;
+  try {
+    if (isRealFile(video)) {
+      newPreview = await uploadPreviewVideo(video, input.gameId);
+      uploadedVideo = true;
+    } else if (text(formData, "removePreview") === "1") {
+      newPreview = null;
+    } else if (input.previewUrl && input.previewUrl !== currentPreview) {
+      newPreview = input.previewUrl;
+    }
+  } catch (error) {
+    if (uploaded && newThumbnail) await removeUploadedImage(spec, newThumbnail);
+    if (error instanceof UserError) return { error: error.message };
+    console.error("preview video failed:", error);
+    return { error: "Could not process the video." };
+  }
+
   const { error } = await supabase.rpc("update_game_details", {
     p_game_id: input.gameId,
     p_title: input.title,
@@ -164,7 +200,24 @@ export async function updateGame(_prev: EditGameState, formData: FormData): Prom
   if (error) {
     console.error("update_game_details failed:", error.message);
     if (uploaded && newThumbnail) await removeUploadedImage(spec, newThumbnail);
+    if (uploadedVideo && newPreview) await removeUploadedVideo(newPreview);
     return { error: "Could not save the game." };
+  }
+
+  // Not part of the audited edit either: the preview video is only an extra on the cards and the banner.
+  if (newPreview !== undefined && newPreview !== currentPreview) {
+    const { error: previewError } = await supabase
+      .from("games")
+      .update({ preview_url: newPreview })
+      .eq("id", input.gameId);
+    if (previewError) {
+      console.error("preview_url update failed:", previewError.message);
+      if (uploadedVideo && newPreview) await removeUploadedVideo(newPreview);
+      return {
+        error: "The game was saved, but the video could not be saved. Try the video again.",
+      };
+    }
+    await removeUploadedVideo(currentPreview);
   }
 
   // Not part of the audited edit: it only changes how the card crops the image.

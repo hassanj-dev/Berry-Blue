@@ -18,8 +18,8 @@ type Props = {
   className?: string;
 };
 
-// One big card for one game. The preview video plays by itself on phones and tablets while the
-// card is on screen, and on desktop while the mouse is on it. The thumbnail shows until the video
+// One card for one game. The preview video plays by itself on phones and tablets while the
+// card is on screen. On desktop it does not play (the thumbnail only). The thumbnail shows until the video
 // is really playing. No video link, Low Internet Mode, data saver, slow network or reduced motion:
 // the thumbnail only, and nothing is downloaded (preload="none").
 export function HeroVideoBanner({
@@ -40,23 +40,18 @@ export function HeroVideoBanner({
     if (!box || !previewUrl) return;
 
     let visible = false;
-    let hovering = false;
 
     const sync = () => {
       const video = videoRef.current;
       if (!video) return;
 
-      const autoPlay = !isHoverDevice();
-      const want = canPlayPreview() && visible && !document.hidden && (autoPlay || hovering);
+      // Phones and tablets only. A desktop mouse never starts the banner video.
+      const want = !isHoverDevice() && canPlayPreview() && visible && !document.hidden;
 
       if (want) {
         video.play().catch(() => {});
       } else {
         video.pause();
-        if (!autoPlay) {
-          video.currentTime = 0;
-          setPlaying(false);
-        }
       }
     };
 
@@ -69,24 +64,10 @@ export function HeroVideoBanner({
     );
     observer.observe(box);
 
-    const enter = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
-      hovering = true;
-      sync();
-    };
-    const leave = () => {
-      hovering = false;
-      sync();
-    };
-
-    box.addEventListener("pointerenter", enter);
-    box.addEventListener("pointerleave", leave);
     document.addEventListener("visibilitychange", sync);
 
     return () => {
       observer.disconnect();
-      box.removeEventListener("pointerenter", enter);
-      box.removeEventListener("pointerleave", leave);
       document.removeEventListener("visibilitychange", sync);
     };
   }, [previewUrl]);
@@ -95,7 +76,7 @@ export function HeroVideoBanner({
     <div
       ref={boxRef}
       className={cn(
-        "relative isolate aspect-[16/10] overflow-hidden rounded-2xl bg-surface md:aspect-auto md:h-44 xl:h-auto xl:min-h-[11rem] xl:self-stretch",
+        "relative isolate aspect-[16/9] overflow-hidden rounded-2xl bg-surface md:aspect-auto md:h-36 xl:h-auto xl:min-h-[11rem] xl:self-stretch",
         className,
       )}
     >

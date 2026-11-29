@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, Shuffle } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { iconProps } from "@/components/game/icon-style";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -99,21 +99,21 @@ async function GameContent({ params }: { params: Params }) {
   return (
     <div className="flex flex-col gap-5 sm:gap-8 md:gap-10">
       <JsonLd data={gameJsonLd(game)} />
-      <div className="flex items-start gap-3 md:-mb-5">
+      <div className="flex items-center gap-3 md:-mb-5">
         <Link
           href="/games"
           aria-label={t("game.backToGames")}
           title={t("game.backToGames")}
-          className={actionButton + " shrink-0"}
+          className={actionButton + " shrink-0 !size-9"}
         >
-          <ArrowLeft {...iconProps} aria-hidden="true" />
+          <ArrowLeft {...iconProps} size={18} aria-hidden="true" />
         </Link>
-        <div className="min-w-0 max-sm:pt-1.5">
-          <h1 className="text-2xl font-[600] max-sm:text-[22px] max-sm:leading-tight md:text-3xl">
+        <div className="min-w-0">
+          <h1 className="text-xl font-[600] max-sm:text-lg max-sm:leading-tight md:text-2xl">
             {game.title}
           </h1>
           {/* Info row: like percentage and views. The category is a pill in the About section. */}
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
             <Suspense fallback={null}>
               <GameRating gameId={game.id} className="font-medium" />
             </Suspense>
@@ -153,7 +153,7 @@ async function GameContent({ params }: { params: Params }) {
       />
 
       <section aria-labelledby="about-heading" className="flex flex-col gap-3 sm:gap-4">
-        <h2 id="about-heading" className="text-lg font-[600]">
+        <h2 id="about-heading" className="text-base font-[600]">
           {t("game.about")}
         </h2>
         {game.description && (
@@ -197,19 +197,16 @@ async function GameContent({ params }: { params: Params }) {
       {related.length > 0 && (
         <section aria-labelledby="related-heading">
           <div className="flex items-center justify-between gap-3">
-            <h2 id="related-heading" className="text-lg font-[600]">
+            <h2 id="related-heading" className="text-base font-[600]">
               {t("game.related")}
             </h2>
             <div className="-mr-2 flex items-center gap-1">
-              {/* prefetch off: /random answers with a different game each time. */}
               <Link
-                href={"/random?from=" + game.slug}
-                prefetch={false}
+                href="/games"
                 rel="nofollow"
                 className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-brand transition-colors hover:underline"
               >
-                <Shuffle size={16} strokeWidth={1.5} aria-hidden="true" />
-                Random game
+                {t("home.viewAll")}
               </Link>
               {/* Phone only: desktop keeps its current layout. */}
               <Link
@@ -221,7 +218,7 @@ async function GameContent({ params }: { params: Params }) {
               </Link>
             </div>
           </div>
-          <ul className="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:gap-4 md:grid-cols-3 md:gap-5 xl:grid-cols-4 xl:gap-6">
+          <ul className="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:gap-4 md:grid-cols-4 md:gap-4 lg:grid-cols-5 xl:grid-cols-6 xl:gap-4">
             {related.map((item) => (
               <li key={item.id}>
                 <GameCard game={item} />

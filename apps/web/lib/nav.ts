@@ -14,9 +14,11 @@ export const mainNav: NavItem[] = [
 // Desktop sidebar. Search lives in the top bar there.
 export const sidebarNav: NavItem[] = mainNav.filter((item) => item.href !== "/search");
 
+// Small text links at the bottom of the open sidebar.
+// (The legal pages live at /privacy-policy and /terms-of-service, not /privacy and /terms.)
 export const footerNav: { href: string; labelKey: MessageKey }[] = [
   { href: "/about", labelKey: "footer.about" },
   { href: "/contact", labelKey: "footer.contact" },
-  { href: "/privacy", labelKey: "footer.privacy" },
-  { href: "/terms", labelKey: "footer.terms" },
+  { href: "/privacy-policy", labelKey: "footer.privacy" },
+  { href: "/terms-of-service", labelKey: "footer.terms" },
 ];

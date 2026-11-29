@@ -1,0 +1,4922 @@
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\app\(dashboard)\games\[id]\page.tsx =====
+
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { GameEditForm } from "@/components/GameEditForm";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { requireAdmin } from "@/lib/auth";
+import { createSecretClient } from "@/lib/supabase/secret";
+
+export const metadata: Metadata = { title: "Edit game" };
+
+type Props = { params: Promise<{ id: string }> };
+
+export default async function EditGamePage({ params }: Props) {
+  await requireAdmin();
+
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) notFound();
+
+  const supabase = createSecretClient();
+
+  const { data: categoryRows, error: categoriesError } = await supabase
+    .from("categories")
+    .select("id, name")
+    .order("name");
+  if (categoriesError) throw new Error(`categories failed: ${categoriesError.message}`);
+
+  const { data, error } = await supabase
+    .from("games")
+    .select(
+      "id, slug, title, description, meta_title, meta_description, thumbnail_url, preview_url, thumb_focus_x, category_id, tags",
+    )
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw new Error(`game load failed: ${error.message}`);
+  if (!data) notFound();
+
+  return (
+    <div>
+      <PageHeader title="Edit game" description={`/game/${data.slug as string}`} />
+      <GameEditForm
+        game={{
+          id: data.id as string,
+          slug: data.slug as string,
+          title: data.title as string,
+          description: (data.description as string | null) ?? "",
+          metaTitle: (data.meta_title as string | null) ?? "",
+          metaDescription: (data.meta_description as string | null) ?? "",
+          thumbnailUrl: data.thumbnail_url as string,
+          previewUrl: (data.preview_url as string | null) ?? "",
+          thumbFocusX: (data.thumb_focus_x as number | null) ?? 50,
+          categoryId: (data.category_id as string | null) ?? "",
+          tags: ((data.tags as string[] | null) ?? []).join(", "),
+        }}
+        categories={(categoryRows ?? []) as { id: string; name: string }[]}
+      />
+    </div>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\app\(dashboard)\games\page.tsx =====
+
+import type { Metadata } from "next";
+import Link from "next/link";
+import { requireAdmin } from "@/lib/auth";
+import { Pagination, paginate } from "@/components/ui/Pagination";
+import { setPublished } from "@/lib/games-actions";
+import { createSecretClient } from "@/lib/supabase/secret";
+
+export const metadata: Metadata = { title: "Games" };
+
+// A game is flagged after this many failed embed checks in a row (the worker counts them).
+const FLAGGED_AFTER = 3;
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+type Health = {
+  last_ok: boolean;
+  last_checked_at: string;
+  last_error: string | null;
+  consecutive_failures: number;
+};
+
+type GameRow = {
+  id: string;
+  slug: string;
+  title: string;
+  provider: string;
+  is_published: boolean;
+  thumbnail_url: string | null;
+  categories: { name: string } | null;
+  game_health: Health | Health[] | null;
+};
+
+function healthOf(game: GameRow): Health | null {
+  return Array.isArray(game.game_health) ? (game.game_health[0] ?? null) : game.game_health;
+}
+
+function HealthLabel({ health }: { health: Health | null }) {
+  if (!health) return <span className="text-sm text-muted">Embed not checked yet</span>;
+
+  const when = new Date(health.last_checked_at).toLocaleDateString("en-GB");
+  if (health.last_ok) return <span className="text-sm text-muted">Embed OK ({when})</span>;
+
+  const flagged = health.consecutive_failures >= FLAGGED_AFTER;
+  return (
+    <span className="text-sm text-danger">
+      {flagged ? "Flagged: " : "Failing: "}
+      {health.consecutive_failures} failed checks in a row
+      {health.last_error ? ` (${health.last_error})` : ""}
+    </span>
+  );
+}
+
+function Thumb({ url }: { url: string | null }) {
+  if (url && /^https?:\/\//.test(url)) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={url}
+        alt=""
+        loading="lazy"
+        className="h-[45px] w-20 shrink-0 rounded-md bg-border object-cover"
+      />
+    );
+  }
+  return <div aria-hidden="true" className="h-[45px] w-20 shrink-0 rounded-md bg-border" />;
+}
+
+function first(value: string | string[] | undefined) {
+  return (Array.isArray(value) ? value[0] : value) ?? "";
+}
+
+const buttonClass = "rounded-lg border border-border px-3 py-1.5 text-sm hover:border-brand";
+const tabClass =
+  "inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium ";
+
+function GameItem({ game }: { game: GameRow }) {
+  const live = game.is_published;
+
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
+      <div className="flex items-center gap-4">
+        <Thumb url={game.thumbnail_url} />
+        <div className="flex flex-col">
+          <span className="font-semibold">{game.title}</span>
+          <span className="text-sm text-muted">
+            {game.slug} &middot; {game.categories?.name ?? "no category"} &middot; {game.provider}
+          </span>
+          <HealthLabel health={healthOf(game)} />
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3">
+        <span className={"text-sm font-medium " + (live ? "text-green-500" : "text-danger")}>
+          {live ? "Live" : "Pending"}
+        </span>
+        <Link href={`/games/${game.id}`} className={buttonClass}>
+          Edit
+        </Link>
+        <form action={setPublished}>
+          <input type="hidden" name="gameId" value={game.id} />
+          <input type="hidden" name="published" value={live ? "false" : "true"} />
+          <button type="submit" className={buttonClass}>
+            {live ? "Unpublish" : "Publish"}
+          </button>
+        </form>
+      </div>
+    </li>
+  );
+}
+
+export default async function GamesPage({ searchParams }: { searchParams: SearchParams }) {
+  await requireAdmin();
+
+  const params = await searchParams;
+  const rawQuery = params.q;
+  const query = ((Array.isArray(rawQuery) ? rawQuery[0] : rawQuery) ?? "").trim();
+  const tab = params.tab === "pending" ? "pending" : "published";
+
+  const { data, error } = await createSecretClient()
+    .from("games")
+    .select(
+      "id, slug, title, provider, is_published, thumbnail_url, categories(name), game_health(last_ok, last_checked_at, last_error, consecutive_failures)",
+    )
+    .order("title")
+    .order("id")
+    .limit(500);
+
+  if (error) throw new Error(`games list failed: ${error.message}`);
+  const all = (data ?? []) as unknown as GameRow[];
+
+  const needle = query.toLowerCase();
+  const matches = needle
+    ? all.filter((g) =>
+        [g.title, g.slug, g.provider, g.categories?.name ?? ""].some((value) =>
+          value.toLowerCase().includes(needle),
+        ),
+      )
+    : all;
+
+  const published = matches.filter((g) => g.is_published);
+  const pending = matches.filter((g) => !g.is_published);
+  const shown = tab === "pending" ? pending : published;
+
+  const { page, totalPages, visible } = paginate(shown, first(params.page));
+
+  const suffix = query ? "&q=" + encodeURIComponent(query) : "";
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-bold">Games ({all.length})</h1>
+
+      <nav aria-label="Games">
+        <ul className="flex flex-wrap gap-2">
+          <li>
+            <Link
+              href={"/games?tab=published" + suffix}
+              aria-current={tab === "published" ? "true" : undefined}
+              className={
+                tabClass + (tab === "published" ? "bg-brand text-brand-foreground" : "bg-surface")
+              }
+            >
+              Published <span>({published.length})</span>
+            </Link>
+          </li>
+          <li>
+            <Link
+              href={"/games?tab=pending" + suffix}
+              aria-current={tab === "pending" ? "true" : undefined}
+              className={
+                tabClass + (tab === "pending" ? "bg-brand text-brand-foreground" : "bg-surface")
+              }
+            >
+              Pending{" "}
+              <span className={tab !== "pending" && pending.length > 0 ? "text-danger" : ""}>
+                ({pending.length})
+              </span>
+            </Link>
+          </li>
+        </ul>
+      </nav>
+
+      <form method="get" role="search" className="flex flex-wrap gap-2">
+        <input type="hidden" name="tab" value={tab} />
+        <input
+          type="search"
+          name="q"
+          defaultValue={query}
+          placeholder="Search by title, slug or category"
+          aria-label="Search games"
+          className="min-h-10 w-full max-w-md rounded-xl border border-border bg-surface px-4 text-sm"
+        />
+        <button
+          type="submit"
+          className="min-h-10 rounded-xl border border-border bg-surface px-4 text-sm font-medium hover:border-brand"
+        >
+          Search
+        </button>
+        {query && (
+          <Link
+            href={"/games?tab=" + tab}
+            className="inline-flex min-h-10 items-center px-2 text-sm text-brand hover:underline"
+          >
+            Clear
+          </Link>
+        )}
+      </form>
+
+      {tab === "pending" && (
+        <p className="text-sm text-muted">
+          Not live on the site. Edit a game (thumbnail, title, tags), then press Publish.
+        </p>
+      )}
+
+      {shown.length === 0 ? (
+        <p className="text-muted">
+          {query
+            ? "No games match your search."
+            : tab === "pending"
+              ? "Nothing is waiting."
+              : "No published games."}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {visible.map((game) => (
+            <GameItem key={game.id} game={game} />
+          ))}
+        </ul>
+      )}
+
+      {totalPages > 1 && (
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          hrefFor={(n) => "/games?tab=" + tab + suffix + "&page=" + n}
+        />
+      )}
+    </div>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\app\(dashboard)\moderation\[id]\page.tsx =====
+
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { requireAdmin } from "@/lib/auth";
+import { getLiveGame, previewTags } from "@/lib/diff";
+import { formatValidationErrors, getStaged, listCategories } from "@/lib/moderation";
+import { DiffTable, type DiffRow } from "./DiffTable";
+import { ReviewForm } from "./ReviewForm";
+
+export const metadata: Metadata = { title: "Review game" };
+
+const isHttpUrl = (value: string | null): value is string => !!value && /^https?:\/\//i.test(value);
+
+const show = (value: string | null | undefined) => (value && value.trim() ? value : "-");
+const list = (values: string[]) => (values.length ? values.join(", ") : "-");
+
+export default async function ReviewPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdmin();
+
+  const { id } = await params;
+  if (!z.uuid().safeParse(id).success) notFound();
+
+  const game = await getStaged(id);
+  if (!game) notFound();
+
+  const errors = formatValidationErrors(game.validation_errors);
+  const isPending = game.status === "pending";
+  const categories = isPending ? await listCategories() : [];
+
+  // Pre-select a category if the provider's category matches one of ours (admin can still change it).
+  const providerCategory = game.provider_category?.trim().toLowerCase();
+  const suggested =
+    categories.find((c) => c.id === game.category_id) ??
+    categories.find(
+      (c) => c.slug === providerCategory || c.name.toLowerCase() === providerCategory,
+    );
+
+  const mappedName = categories.find((c) => c.id === game.category_id)?.name;
+
+  // Is this a new game, or an update of a game that is already on the site?
+  const live = isPending ? await getLiveGame(game.provider, game.provider_game_id) : null;
+  const diffRows: DiffRow[] = [];
+
+  if (live) {
+    const stagedCategory = categories.find((c) => c.id === game.category_id)?.name ?? null;
+    const liveCategory = live.categories?.name ?? null;
+    const add = (label: string, liveValue: string, stagedValue: string) =>
+      diffRows.push({
+        label,
+        live: liveValue,
+        staged: stagedValue,
+        changed: liveValue !== stagedValue,
+      });
+
+    add("Title", show(live.title), show(game.title));
+    add("Slug", show(live.slug), show(game.slug));
+    add("Description", show(live.description), show(game.description));
+    add("Thumbnail", show(live.thumbnail_url), show(game.thumbnail_url));
+    add("Embed URL", show(live.embed_url), show(game.embed_url));
+    diffRows.push({
+      label: "Category",
+      live: show(liveCategory),
+      staged: stagedCategory ?? "not set yet",
+      changed: stagedCategory !== null && stagedCategory !== liveCategory,
+    });
+    add(
+      "Tags (after cleaning and mappings)",
+      list([...live.tags].sort()),
+      list(await previewTags(game.provider, game.tags)),
+    );
+    add("Devices", list([...live.devices].sort()), list([...game.devices].sort()));
+  }
+
+  const rows: [string, string][] = [
+    ["Provider", game.provider],
+    ["Provider game ID", game.provider_game_id],
+    ["Provider category", game.provider_category ?? "-"],
+    ["Suggested from mapping", mappedName ?? "none"],
+    ["Slug", game.slug ?? "-"],
+    ["Tags", game.tags.length ? game.tags.join(", ") : "-"],
+    ["Devices", game.devices.length ? game.devices.join(", ") : "-"],
+    ["Status", game.status],
+  ];
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Link
+        href={"/moderation?status=" + game.status}
+        className="text-sm text-brand hover:underline"
+      >
+        &larr; Back to list
+      </Link>
+
+      <h1 className="text-2xl font-bold">{game.title ?? "(no title)"}</h1>
+
+      {isPending && (
+        <div className="rounded-2xl border border-border bg-surface p-4 text-sm">
+          {live ? (
+            <p>
+              <strong>Update of a game that is already on the site</strong> (
+              {live.is_published ? "live" : "hidden"}). Approving replaces its values with the new
+              version below and publishes it.
+            </p>
+          ) : (
+            <p>
+              <strong>New game.</strong> It is not on the site yet. After you approve it, it goes to
+              Games under Pending.
+            </p>
+          )}
+        </div>
+      )}
+
+      {errors.length > 0 && (
+        <div role="alert" className="rounded-2xl border border-danger p-4">
+          <h2 className="font-bold text-danger">Validation errors</h2>
+          <ul className="mt-2 list-disc pl-5 text-sm">
+            {errors.map((e, i) => (
+              <li key={i}>{e}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {live && <DiffTable rows={diffRows} />}
+
+      <div className="grid gap-6 md:grid-cols-[16rem_1fr]">
+        <div className="flex flex-col gap-3">
+          {isHttpUrl(game.thumbnail_url) ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={game.thumbnail_url}
+              alt=""
+              className="w-full rounded-2xl border border-border"
+            />
+          ) : (
+            <p className="rounded-2xl border border-border bg-surface p-4 text-sm text-muted">
+              Thumbnail: {game.thumbnail_url ?? "none"}
+            </p>
+          )}
+          {isHttpUrl(game.embed_url) ? (
+            <a
+              href={game.embed_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm text-brand hover:underline"
+            >
+              Open game in a new tab
+            </a>
+          ) : (
+            <p className="text-sm text-muted">Embed: {game.embed_url ?? "none"}</p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-4">
+          <p className="text-sm">{game.description || "No description."}</p>
+          <dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-2 text-sm">
+            {rows.map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="text-muted">{label}</dt>
+                <dd className="break-all">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+
+      {isPending ? (
+        <ReviewForm
+          stagedId={game.id}
+          defaultSlug={game.slug ?? ""}
+          defaultCategoryId={suggested?.id ?? ""}
+          categories={categories.map((c) => ({ id: c.id, name: c.name }))}
+        />
+      ) : (
+        <p className="rounded-2xl border border-border bg-surface p-4 text-sm">
+          This game is <strong>{game.status}</strong>, so it cannot be approved or rejected from
+          here.
+        </p>
+      )}
+    </div>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\app\(dashboard)\moderation\page.tsx =====
+
+import type { Metadata } from "next";
+import Link from "next/link";
+import { z } from "zod";
+import { Pagination, paginate } from "@/components/ui/Pagination";
+import { requireAdmin } from "@/lib/auth";
+import { formatValidationErrors } from "@/lib/moderation";
+import { autoApproveValid } from "@/lib/moderation-auto";
+import { listAllStaged } from "@/lib/moderation-lists";
+import { checkRules, isSexual, loadRuleContext, RULE_DESCRIPTIONS } from "@/lib/moderation-rules";
+
+export const metadata: Metadata = { title: "Moderation" };
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+const TABS = ["pending", "sexual", "approved", "rejected", "invalid"] as const;
+type Tab = (typeof TABS)[number];
+
+// Bad values in the URL fall back to "pending" instead of crashing.
+const tabSchema = z.enum(TABS).catch("pending");
+
+const TAB_LABELS: Record<Tab, string> = {
+  pending: "Pending",
+  sexual: "Sexual",
+  approved: "Approved",
+  rejected: "Rejected",
+  invalid: "Invalid",
+};
+
+const TAB_HELP: Record<Tab, string> = {
+  pending: "New games waiting for you. Games with sexual words are in the Sexual tab.",
+  sexual:
+    "Games with a sexual word in the title, description, tags or category. They never go live by themselves.",
+  approved: "Games that passed (by the rules or by you).",
+  rejected: "Games rejected for other reasons.",
+  invalid: "Games with a broken link or another error from the import.",
+};
+
+const tabClass =
+  "inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 text-sm font-medium ";
+
+function first(value: string | string[] | undefined) {
+  return (Array.isArray(value) ? value[0] : value) ?? "";
+}
+
+export default async function ModerationPage({ searchParams }: { searchParams: SearchParams }) {
+  await requireAdmin();
+
+  const params = await searchParams;
+  const tab = tabSchema.parse(params.status);
+  const query = first(params.q).trim();
+  const needle = query.toLowerCase();
+
+  const [pendingAll, rejectedAll, approvedAll, invalidAll] = await Promise.all([
+    listAllStaged("pending"),
+    listAllStaged("rejected"),
+    listAllStaged("approved"),
+    listAllStaged("invalid"),
+  ]);
+
+  // A game with a sexual word shows only in the Sexual tab (pending or rejected ones).
+  const lists: Record<Tab, typeof pendingAll> = {
+    pending: pendingAll.filter((g) => !isSexual(g)),
+    sexual: [...pendingAll, ...rejectedAll]
+      .filter(isSexual)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)),
+    approved: approvedAll,
+    rejected: rejectedAll.filter((g) => !isSexual(g)),
+    invalid: invalidAll,
+  };
+
+  const all = lists[tab];
+  const ruleTab = tab === "pending" || tab === "sexual";
+  const ctx = ruleTab ? await loadRuleContext(all) : null;
+
+  const matches = needle
+    ? all.filter((g) =>
+        [g.title ?? "", g.slug ?? "", g.provider, g.provider_category ?? ""].some((value) =>
+          value.toLowerCase().includes(needle),
+        ),
+      )
+    : all;
+
+  const { page, totalPages, visible } = paginate(matches, first(params.page));
+
+  const passing =
+    tab === "pending" && ctx ? all.filter((g) => checkRules(g, ctx).length === 0).length : 0;
+
+  const autoDone = params.auto !== undefined ? Number(first(params.auto)) : null;
+  const autoFailed = Number(first(params.failed)) || 0;
+
+  const suffix = query ? "&q=" + encodeURIComponent(query) : "";
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-bold">Moderation</h1>
+
+      <nav aria-label="Filter by status">
+        <ul className="flex flex-wrap gap-2">
+          {TABS.map((t) => (
+            <li key={t}>
+              <Link
+                href={"/moderation?status=" + t}
+                aria-current={t === tab ? "true" : undefined}
+                className={tabClass + (t === tab ? "bg-brand text-brand-foreground" : "bg-surface")}
+              >
+                {TAB_LABELS[t]} <span>({lists[t].length})</span>
+              </Link>
+            </li>
+          ))}
+          <li>
+            <Link href="/moderation/missing" className={tabClass + "bg-surface"}>
+              Missing from feed
+            </Link>
+          </li>
+        </ul>
+      </nav>
+
+      <p className="text-sm text-muted">{TAB_HELP[tab]}</p>
+
+      {autoDone !== null && Number.isFinite(autoDone) && (
+        <p role="status" className="rounded-2xl border border-border bg-surface p-4 text-sm">
+          <span className="font-semibold text-green-500">
+            {autoDone} game{autoDone === 1 ? "" : "s"} approved.
+          </span>{" "}
+          They are in Games, under Pending.
+          {autoFailed > 0 && (
+            <span className="text-danger">
+              {" "}
+              {autoFailed} could not be approved. Check Games before anything stays live.
+            </span>
+          )}
+        </p>
+      )}
+
+      {tab === "pending" && (
+        <section className="flex flex-col gap-3 rounded-2xl border border-border p-4">
+          <form action={autoApproveValid} className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={passing === 0}
+              className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground disabled:opacity-50"
+            >
+              Approve all that pass the rules ({passing})
+            </button>
+            <span className="text-sm text-muted">
+              They go to Games &rarr; Pending. Nothing becomes live until you press Publish.
+            </span>
+          </form>
+          <details className="text-sm">
+            <summary className="cursor-pointer text-muted">The rules</summary>
+            <ul className="mt-2 list-disc pl-5 text-muted">
+              {RULE_DESCRIPTIONS.map((rule) => (
+                <li key={rule}>{rule}</li>
+              ))}
+            </ul>
+          </details>
+        </section>
+      )}
+
+      <form method="get" role="search" className="flex flex-wrap gap-2">
+        <input type="hidden" name="status" value={tab} />
+        <input
+          type="search"
+          name="q"
+          defaultValue={query}
+          placeholder="Search by title, slug or category"
+          aria-label="Search games"
+          className="min-h-10 w-full max-w-md rounded-xl border border-border bg-surface px-4 text-sm"
+        />
+        <button
+          type="submit"
+          className="min-h-10 rounded-xl border border-border bg-surface px-4 text-sm font-medium hover:border-brand"
+        >
+          Search
+        </button>
+        {query && (
+          <Link
+            href={"/moderation?status=" + tab}
+            className="inline-flex min-h-10 items-center px-2 text-sm text-brand hover:underline"
+          >
+            Clear
+          </Link>
+        )}
+      </form>
+
+      {matches.length === 0 ? (
+        <p className="text-muted">
+          {query ? "No games match your search." : `No ${TAB_LABELS[tab].toLowerCase()} games.`}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {visible.map((game) => {
+            const errors = formatValidationErrors(game.validation_errors);
+            const problems = ctx ? checkRules(game, ctx) : [];
+            const isUpdate = ctx?.liveKeys.has(game.provider + ":" + game.provider_game_id);
+            const hasThumb = game.thumbnail_url && /^https?:\/\//.test(game.thumbnail_url);
+
+            return (
+              <li key={game.id}>
+                <Link
+                  href={"/moderation/" + game.id}
+                  className="flex items-center gap-4 rounded-2xl border border-border bg-surface p-4 hover:border-brand"
+                >
+                  {hasThumb ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={game.thumbnail_url as string}
+                      alt=""
+                      loading="lazy"
+                      className="h-[45px] w-20 shrink-0 rounded-md bg-border object-cover"
+                    />
+                  ) : (
+                    <div
+                      aria-hidden="true"
+                      className="h-[45px] w-20 shrink-0 rounded-md bg-border"
+                    />
+                  )}
+
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <span className="flex flex-wrap items-center gap-2 font-semibold">
+                      {game.title ?? "(no title)"}
+                      {tab === "pending" && (
+                        <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium">
+                          {isUpdate ? "Update" : "New"}
+                        </span>
+                      )}
+                      {tab === "sexual" && (
+                        <span className="rounded-full border border-border px-2 py-0.5 text-xs font-medium capitalize">
+                          {game.status}
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-sm text-muted">
+                      {game.provider} &middot; {game.provider_category ?? "no category"} &middot;{" "}
+                      {new Date(game.created_at).toLocaleDateString("en-GB")}
+                    </span>
+                    {ctx &&
+                      (problems.length === 0 ? (
+                        <span className="text-sm font-medium text-green-500">Passes the rules</span>
+                      ) : (
+                        <span className="text-sm text-danger">
+                          Needs a look: {problems.join(", ")}
+                        </span>
+                      ))}
+                    {errors.length > 0 && (
+                      <ul className="mt-1 list-disc pl-5 text-sm text-danger">
+                        {errors.slice(0, 3).map((e, i) => (
+                          <li key={i}>{e}</li>
+                        ))}
+                        {errors.length > 3 && <li>and {errors.length - 3} more</li>}
+                      </ul>
+                    )}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        hrefFor={(n) => "/moderation?status=" + tab + suffix + "&page=" + n}
+      />
+    </div>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\app\(dashboard)\tags\page.tsx =====
+
+import type { Metadata } from "next";
+import { requireAdmin } from "@/lib/auth";
+import { listProviderOptions, listTagMappings, listUnmappedTags } from "@/lib/mappings";
+import { addTagMapping, deleteTagMapping } from "@/lib/mappings-actions";
+import { ProviderTabs } from "../ProviderTabs";
+
+export const metadata: Metadata = { title: "Tag mappings" };
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+const inputClass = "rounded-lg border border-border bg-background px-3 py-2 text-sm";
+const buttonClass = "rounded-lg border border-border px-3 py-1.5 text-sm hover:border-brand";
+
+export default async function TagsPage({ searchParams }: { searchParams: SearchParams }) {
+  await requireAdmin();
+
+  const providers = await listProviderOptions();
+  const { provider: wanted } = await searchParams;
+  const current = providers.find((p) => p.provider === wanted) ?? providers[0];
+
+  if (!current) return <p className="text-muted">No providers registered.</p>;
+
+  const [mappings, unmapped] = await Promise.all([
+    listTagMappings(current.provider),
+    listUnmappedTags(current.provider),
+  ]);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="text-2xl font-bold">Tag mappings</h1>
+      <p className="text-sm text-muted">
+        Tags are shown in the cleaned form used when a game is approved (for example
+        &ldquo;Fun!&rdquo; becomes &ldquo;fun&rdquo;). A mapping renames a tag or removes it. It
+        applies at approval time and does not change games that are already live.
+      </p>
+
+      <ProviderTabs basePath="/tags" providers={providers} current={current.provider} />
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-bold">Unmapped ({unmapped.length})</h2>
+        {unmapped.length === 0 ? (
+          <p className="text-muted">Every provider tag has a mapping.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {unmapped.map((item) => (
+              <li key={item.name} className="rounded-2xl border border-border bg-surface p-4">
+                <form action={addTagMapping} className="flex flex-wrap items-center gap-3">
+                  <input type="hidden" name="provider" value={current.provider} />
+                  <input type="hidden" name="providerTag" value={item.name} />
+                  <span className="min-w-32 font-medium">
+                    {item.name}{" "}
+                    <span className="text-sm font-normal text-muted">({item.gameCount} games)</span>
+                  </span>
+                  <input
+                    name="ourTag"
+                    defaultValue={item.name}
+                    maxLength={60}
+                    pattern="[a-z0-9\-]+"
+                    aria-label={"Our tag for " + item.name}
+                    className={inputClass}
+                  />
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="remove" />
+                    Remove this tag
+                  </label>
+                  <button type="submit" className={buttonClass}>
+                    Add mapping
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-bold">Mapped ({mappings.length})</h2>
+        {mappings.length === 0 ? (
+          <p className="text-muted">No mappings yet.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {mappings.map((m) => (
+              <li
+                key={m.provider_tag}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4"
+              >
+                <span>
+                  <span className="font-medium">{m.provider_tag}</span>
+                  <span className="text-muted"> &rarr; </span>
+                  {m.our_tag ?? <em>removed</em>}
+                </span>
+                <form action={deleteTagMapping}>
+                  <input type="hidden" name="provider" value={current.provider} />
+                  <input type="hidden" name="providerTag" value={m.provider_tag} />
+                  <button type="submit" className={buttonClass + " text-danger"}>
+                    Delete
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\components\AdminNav.tsx =====
+
+"use client";
+
+import {
+  Flag,
+  Gamepad2,
+  Images,
+  LayoutDashboard,
+  Megaphone,
+  Newspaper,
+  Plug,
+  ScrollText,
+  Shapes,
+  ShieldCheck,
+  Tag,
+  type LucideIcon,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const items: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/overview", label: "Overview", icon: LayoutDashboard },
+  { href: "/moderation", label: "Moderation", icon: ShieldCheck },
+  { href: "/games", label: "Games", icon: Gamepad2 },
+  { href: "/homepage", label: "Homepage", icon: Images },
+  { href: "/ads", label: "Ads Manager", icon: Megaphone },
+  { href: "/blog", label: "Blog", icon: Newspaper },
+  { href: "/providers", label: "Providers", icon: Plug },
+  { href: "/categories", label: "Categories", icon: Shapes },
+  { href: "/tags", label: "Tags", icon: Tag },
+  { href: "/reports", label: "Reports", icon: Flag },
+  { href: "/audit-logs", label: "Audit log", icon: ScrollText },
+];
+
+const sidebarItemClass =
+  "flex h-9 items-center gap-3 rounded-xl px-3 text-sm font-medium text-muted transition-colors hover:bg-foreground/10 hover:text-foreground aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground";
+
+export function AdminNav({ variant = "sidebar" }: { variant?: "sidebar" | "chips" }) {
+  const pathname = usePathname();
+  const current = (href: string) =>
+    pathname === href || pathname.startsWith(href + "/") ? "page" : undefined;
+
+  if (variant === "chips") {
+    return (
+      <nav aria-label="Admin" className="scroll-row flex gap-2 overflow-x-auto px-4 py-2 md:px-8">
+        {items.map(({ href, label, icon: Icon }) => (
+          <Link key={href} href={href} aria-current={current(href)} className="chip">
+            <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+            {label}
+          </Link>
+        ))}
+      </nav>
+    );
+  }
+
+  return (
+    <nav aria-label="Admin">
+      <ul className="flex flex-col gap-0.5">
+        {items.map(({ href, label, icon: Icon }) => (
+          <li key={href}>
+            <Link href={href} aria-current={current(href)} className={sidebarItemClass}>
+              <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\components\GameEditForm.tsx =====
+
+"use client";
+
+import Link from "next/link";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
+import { Field, fileClass, inputClass, textareaClass } from "@/components/ui/Field";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { cn } from "@/lib/cn";
+import { updateGame, type EditGameState } from "@/lib/games-actions";
+
+export type GameDefaults = {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  metaTitle: string;
+  metaDescription: string;
+  thumbnailUrl: string;
+  previewUrl: string;
+  thumbFocusX: number;
+  categoryId: string;
+  tags: string;
+};
+
+export type CategoryOption = { id: string; name: string };
+
+const initialState: EditGameState = { error: null };
+
+// Same limits as the server (lib/games-actions.ts, lib/image-upload.ts). The server checks them again.
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 12 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"];
+const VIDEO_TYPES = ["video/mp4", "video/webm"];
+
+function isHttps(value: string) {
+  if (value.trim() === "") return true;
+  try {
+    return new URL(value.trim()).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+// "12 / 70". Turns amber near the limit. "ideal" is a soft target (for the Google title).
+function Counter({ value, max, ideal }: { value: string; max: number; ideal?: number }) {
+  const length = value.length;
+  const warn = length >= max * 0.9 || (ideal !== undefined && length > ideal);
+  return (
+    <span
+      aria-live="off"
+      className={cn("text-xs tabular-nums", warn ? "text-warning" : "text-muted")}
+    >
+      {length} / {max}
+    </span>
+  );
+}
+
+function FieldError({ children }: { children: ReactNode }) {
+  if (!children) return null;
+  return (
+    <span role="alert" className="text-xs text-danger">
+      {children}
+    </span>
+  );
+}
+
+function Label({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  return (
+    <span className="flex items-baseline justify-between gap-3">
+      <span className="text-sm font-medium">{children}</span>
+      {right}
+    </span>
+  );
+}
+
+export function GameEditForm({
+  game,
+  categories,
+}: {
+  game: GameDefaults;
+  categories: CategoryOption[];
+}) {
+  const [state, formAction, pending] = useActionState(updateGame, initialState);
+
+  const [title, setTitle] = useState(game.title);
+  const [description, setDescription] = useState(game.description);
+  const [metaTitle, setMetaTitle] = useState(game.metaTitle);
+  const [metaDescription, setMetaDescription] = useState(game.metaDescription);
+
+  const [focus, setFocus] = useState(game.thumbFocusX);
+  const [thumbLink, setThumbLink] = useState("");
+  const [imageError, setImageError] = useState("");
+  const [preview, setPreview] = useState(game.thumbnailUrl);
+  const [localUrl, setLocalUrl] = useState<string | null>(null);
+
+  const [videoLink, setVideoLink] = useState("");
+  const [videoError, setVideoError] = useState("");
+  const [removeVideo, setRemoveVideo] = useState(false);
+  const [localVideo, setLocalVideo] = useState<string | null>(null);
+
+  const [titleTouched, setTitleTouched] = useState(false);
+  const videoInput = useRef<HTMLInputElement>(null);
+
+  // Free the temporary preview links of chosen files.
+  useEffect(
+    () => () => {
+      if (localUrl) URL.revokeObjectURL(localUrl);
+    },
+    [localUrl],
+  );
+  useEffect(
+    () => () => {
+      if (localVideo) URL.revokeObjectURL(localVideo);
+    },
+    [localVideo],
+  );
+
+  const titleError = titleTouched && title.trim() === "" ? "Title is required." : "";
+  const thumbLinkError = isHttps(thumbLink) ? "" : "The link must start with https://";
+  const videoLinkError = isHttps(videoLink) ? "" : "The link must start with https://";
+  const hasErrors =
+    title.trim() === "" ||
+    Boolean(thumbLinkError) ||
+    Boolean(videoLinkError) ||
+    Boolean(imageError) ||
+    Boolean(videoError);
+
+  // Same order as the server: a chosen file, then "remove", then a pasted link, else what is saved now.
+  const pastedVideo = videoLink.trim() !== "" && !videoLinkError ? videoLink.trim() : "";
+  const currentVideo = localVideo ?? (removeVideo ? "" : pastedVideo || game.previewUrl);
+
+  return (
+    <form action={formAction} className="flex max-w-6xl flex-col gap-5">
+      <input type="hidden" name="gameId" value={game.id} />
+      {removeVideo ? <input type="hidden" name="removePreview" value="1" /> : null}
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start">
+        {/* Left: the text of the game and its SEO */}
+        <div className="flex min-w-0 flex-col gap-5">
+          <Card className="flex flex-col gap-4">
+            <h2 className="text-base font-semibold">Details</h2>
+            <label className="flex flex-col gap-1.5">
+              <Label right={<Counter value={title} max={100} />}>Title</Label>
+              <input
+                name="title"
+                required
+                maxLength={100}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                onBlur={() => setTitleTouched(true)}
+                aria-invalid={Boolean(titleError)}
+                className={cn(inputClass, titleError && "border-danger")}
+              />
+              <FieldError>{titleError}</FieldError>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <Label right={<Counter value={description} max={2000} />}>
+                Description (shown on the game page)
+              </Label>
+              <textarea
+                name="description"
+                rows={6}
+                maxLength={2000}
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                className={textareaClass}
+              />
+            </label>
+          </Card>
+
+          <Card className="flex flex-col gap-4">
+            <h2 className="text-base font-semibold">Category and tags</h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Category">
+                <select
+                  name="categoryId"
+                  required
+                  defaultValue={game.categoryId}
+                  className={inputClass}
+                >
+                  {categories.map((category) => (
+                    <option key={category.id} value={category.id}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field
+                label="Tags"
+                hint="Separate with commas, e.g. word puzzle, kids. Letters, numbers and dashes only."
+              >
+                <input name="tags" defaultValue={game.tags} className={inputClass} />
+              </Field>
+            </div>
+          </Card>
+
+          <Card className="flex flex-col gap-4">
+            <h2 className="text-base font-semibold">SEO (Google)</h2>
+            <label className="flex flex-col gap-1.5">
+              <Label right={<Counter value={metaTitle} max={70} ideal={60} />}>Title tag</Label>
+              <input
+                name="metaTitle"
+                maxLength={70}
+                value={metaTitle}
+                onChange={(event) => setMetaTitle(event.target.value)}
+                className={inputClass}
+              />
+              <span className="text-xs text-muted">
+                Up to 70 characters, about 60 is best. Leave empty to use the game title.
+              </span>
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <Label right={<Counter value={metaDescription} max={160} />}>Meta description</Label>
+              <textarea
+                name="metaDescription"
+                rows={3}
+                maxLength={160}
+                value={metaDescription}
+                onChange={(event) => setMetaDescription(event.target.value)}
+                className={textareaClass}
+              />
+              <span className="text-xs text-muted">
+                Up to 160 characters. Leave empty to use the description above.
+              </span>
+            </label>
+          </Card>
+        </div>
+
+        {/* Right: image, crop and video */}
+        <div className="flex min-w-0 flex-col gap-5">
+          <Card className="flex flex-col gap-4">
+            <h2 className="text-base font-semibold">Thumbnail</h2>
+
+            <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] items-start gap-4">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs text-muted">Game card</span>
+                <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl border border-border bg-background">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={preview}
+                    alt="Game card preview"
+                    className="absolute inset-0 size-full object-cover"
+                    style={{ objectPosition: `${focus}% 50%` }}
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs text-muted">Game page and slider</span>
+                <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-background">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={preview}
+                    alt="Wide preview"
+                    className="absolute inset-0 size-full object-cover"
+                  />
+                </div>
+                <span className="text-xs text-muted">The wide views are not affected by the focus.</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <label htmlFor="thumbFocusX" className="text-sm font-medium">
+                Card focus (which part of a wide image to show)
+              </label>
+              <input
+                id="thumbFocusX"
+                type="range"
+                name="thumbFocusX"
+                min={0}
+                max={100}
+                value={focus}
+                onChange={(event) => setFocus(Number(event.target.value))}
+                className="w-full accent-[var(--brand)]"
+              />
+              <div className="flex gap-2">
+                {[
+                  ["Left", 0],
+                  ["Center", 50],
+                  ["Right", 100],
+                ].map(([label, value]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setFocus(value as number)}
+                    className="cursor-pointer rounded-full border border-border px-3 py-1 text-xs hover:border-brand"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">Upload a new image</span>
+              <input
+                type="file"
+                name="thumbnail"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                className={fileClass}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  setImageError("");
+                  if (!file) {
+                    setLocalUrl(null);
+                    setPreview(game.thumbnailUrl);
+                    return;
+                  }
+                  if (!IMAGE_TYPES.includes(file.type)) {
+                    setImageError("Use a JPG, PNG, WebP, GIF or AVIF image.");
+                  } else if (file.size > MAX_IMAGE_BYTES) {
+                    setImageError("The image must be smaller than 5 MB.");
+                  }
+                  const url = URL.createObjectURL(file);
+                  setLocalUrl(url);
+                  setPreview(url);
+                }}
+              />
+              <span className="text-xs text-muted">
+                Best: at least 800 × 1000 px, subject in the centre. Large images are scaled down to 1200 px. Max 5 MB.
+              </span>
+              <FieldError>{imageError}</FieldError>
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">Or paste an image link</span>
+              <input
+                name="thumbnailUrl"
+                type="url"
+                placeholder="https://"
+                value={thumbLink}
+                onChange={(event) => setThumbLink(event.target.value)}
+                aria-invalid={Boolean(thumbLinkError)}
+                className={cn(inputClass, thumbLinkError && "border-danger")}
+              />
+              <span className="text-xs text-muted">
+                https:// only. Used only if no file is chosen. The thumbnail job downloads and optimises it.
+              </span>
+              <FieldError>{thumbLinkError}</FieldError>
+            </label>
+          </Card>
+
+          <Card className="flex flex-col gap-4">
+            <h2 className="text-base font-semibold">Preview video</h2>
+            <p className="-mt-2 text-xs text-muted">
+              A short, silent clip. It plays on the card when a mouse is on it and in the home page banner.
+            </p>
+
+            <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-background">
+              {currentVideo ? (
+                <video
+                  key={currentVideo}
+                  src={currentVideo}
+                  poster={preview}
+                  controls
+                  muted
+                  playsInline
+                  preload="metadata"
+                  className="absolute inset-0 size-full bg-black object-contain"
+                />
+              ) : (
+                <div className="absolute inset-0 grid place-items-center text-sm text-muted">
+                  {removeVideo ? "The video will be removed when you save." : "No video yet."}
+                </div>
+              )}
+            </div>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">Upload a video</span>
+              <input
+                ref={videoInput}
+                type="file"
+                name="previewVideo"
+                accept="video/mp4,video/webm"
+                className={fileClass}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  setVideoError("");
+                  if (!file) {
+                    setLocalVideo(null);
+                    return;
+                  }
+                  if (!VIDEO_TYPES.includes(file.type)) {
+                    setVideoError("Use an MP4 or WebM video.");
+                  } else if (file.size > MAX_VIDEO_BYTES) {
+                    setVideoError("The video must be smaller than 12 MB.");
+                  }
+                  setRemoveVideo(false);
+                  setLocalVideo(URL.createObjectURL(file));
+                }}
+              />
+              <span className="text-xs text-muted">MP4 or WebM, max 12 MB. 5 to 10 seconds is enough.</span>
+              <FieldError>{videoError}</FieldError>
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">Or paste a video link</span>
+              <input
+                name="previewUrl"
+                type="url"
+                placeholder="https://"
+                value={videoLink}
+                onChange={(event) => setVideoLink(event.target.value)}
+                aria-invalid={Boolean(videoLinkError)}
+                className={cn(inputClass, videoLinkError && "border-danger")}
+              />
+              <span className="text-xs text-muted">https:// only. Used only if no file is chosen.</span>
+              <FieldError>{videoLinkError}</FieldError>
+            </label>
+
+            {game.previewUrl || localVideo ? (
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={removeVideo}
+                  onChange={(event) => {
+                    setRemoveVideo(event.target.checked);
+                    if (event.target.checked) {
+                      // The file wins over "remove" on the server, so the chosen file is dropped here.
+                      setLocalVideo(null);
+                      setVideoError("");
+                      if (videoInput.current) videoInput.current.value = "";
+                    }
+                  }}
+                  className="size-4 accent-[var(--brand)]"
+                />
+                Remove the current video
+              </label>
+            ) : null}
+          </Card>
+        </div>
+      </div>
+
+      {state.error && (
+        <p role="alert" className="text-sm text-danger">
+          {state.error}
+        </p>
+      )}
+
+      {/* Stays at the bottom of the screen while the long form scrolls. */}
+      <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-background/95 px-4 py-3 shadow-lg backdrop-blur">
+        <Button type="submit" disabled={pending || hasErrors}>
+          {pending ? "Saving…" : "Save changes"}
+        </Button>
+        <Link href="/games" className="text-sm text-muted hover:text-foreground">
+          Cancel
+        </Link>
+        {hasErrors && !pending ? (
+          <span className="ml-auto text-xs text-danger">Fix the highlighted fields to save.</span>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\lib\diff.ts =====
+
+import "server-only";
+import { normalizeTag } from "@/lib/normalize";
+import { createSecretClient } from "@/lib/supabase/secret";
+
+export type LiveGame = {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  thumbnail_url: string;
+  embed_url: string;
+  tags: string[];
+  devices: string[];
+  is_published: boolean;
+  categories: { name: string } | null;
+};
+
+export type MissingGame = { id: string; slug: string; title: string };
+export type ProviderInfo = { provider: string; display_name: string };
+
+// The live game that a staged game would update (same provider and provider game id), if any.
+export async function getLiveGame(
+  provider: string,
+  providerGameId: string,
+): Promise<LiveGame | null> {
+  const { data, error } = await createSecretClient()
+    .from("games")
+    .select(
+      "id, slug, title, description, thumbnail_url, embed_url, tags, devices, is_published, categories(name)",
+    )
+    .eq("provider", provider)
+    .eq("provider_game_id", providerGameId)
+    .maybeSingle();
+
+  if (error) throw new Error(`getLiveGame failed: ${error.message}`);
+  return (data as unknown as LiveGame | null) ?? null;
+}
+
+// Which staged rows already have a live game. Keys look like "provider:provider_game_id".
+export async function liveGameKeys(
+  rows: { provider: string; provider_game_id: string }[],
+): Promise<Set<string>> {
+  if (rows.length === 0) return new Set();
+
+  const ids = [...new Set(rows.map((r) => r.provider_game_id))];
+  const { data, error } = await createSecretClient()
+    .from("games")
+    .select("provider, provider_game_id")
+    .in("provider_game_id", ids);
+
+  if (error) throw new Error(`liveGameKeys failed: ${error.message}`);
+  const found = (data ?? []) as { provider: string; provider_game_id: string }[];
+  return new Set(found.map((r) => `${r.provider}:${r.provider_game_id}`));
+}
+
+// The tags a game would get on approval: cleaned, then renamed or removed by tag_mappings.
+// Same rules as the approve_staged_game SQL function.
+export async function previewTags(provider: string, tags: string[]): Promise<string[]> {
+  const { data, error } = await createSecretClient()
+    .from("tag_mappings")
+    .select("provider_tag, our_tag")
+    .eq("provider", provider);
+
+  if (error) throw new Error(`previewTags failed: ${error.message}`);
+
+  const mappings = new Map<string, string | null>(
+    ((data ?? []) as { provider_tag: string; our_tag: string | null }[]).map((m) => [
+      m.provider_tag,
+      m.our_tag,
+    ]),
+  );
+
+  const result = new Set<string>();
+  for (const tag of tags) {
+    const clean = normalizeTag(tag);
+    if (!clean) continue;
+    const mapped = mappings.has(clean) ? mappings.get(clean) : clean;
+    if (mapped) result.add(mapped);
+  }
+  return [...result].sort();
+}
+
+export async function listProviders(): Promise<ProviderInfo[]> {
+  const { data, error } = await createSecretClient()
+    .from("providers")
+    .select("provider, display_name")
+    .order("provider");
+
+  if (error) throw new Error(`listProviders failed: ${error.message}`);
+  return (data ?? []) as ProviderInfo[];
+}
+
+export async function listMissingFromFeed(provider: string): Promise<MissingGame[]> {
+  const { data, error } = await createSecretClient().rpc("games_missing_from_feed", {
+    p_provider: provider,
+  });
+
+  if (error) throw new Error(`listMissingFromFeed failed: ${error.message}`);
+  return ((data ?? []) as { out_id: string; out_slug: string; out_title: string }[]).map((r) => ({
+    id: r.out_id,
+    slug: r.out_slug,
+    title: r.out_title,
+  }));
+}
+
+export async function lastCompletedImport(provider: string): Promise<string | null> {
+  const { data, error } = await createSecretClient()
+    .from("import_batches")
+    .select("started_at")
+    .eq("provider", provider)
+    .eq("status", "completed")
+    .order("started_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw new Error(`lastCompletedImport failed: ${error.message}`);
+  return (data as { started_at: string } | null)?.started_at ?? null;
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\lib\games-actions.ts =====
+
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { requireAdmin } from "@/lib/auth";
+import {
+  UserError,
+  isRealFile,
+  processAndUpload,
+  removeUploadedImage,
+  removeUploadedVideo,
+  thumbnailImage,
+  uploadPreviewVideo,
+} from "@/lib/image-upload";
+import { refreshSite } from "@/lib/refresh-site";
+import { createSecretClient } from "@/lib/supabase/secret";
+
+const schema = z.object({
+  gameId: z.uuid(),
+  published: z.enum(["true", "false"]),
+});
+
+export async function setPublished(formData: FormData) {
+  // First line of every Server Action.
+  const admin = await requireAdmin();
+
+  const parsed = schema.safeParse({
+    gameId: formData.get("gameId"),
+    published: formData.get("published"),
+  });
+  if (!parsed.success) throw new Error("Invalid request.");
+
+  const { error } = await createSecretClient().rpc("set_game_published", {
+    p_game_id: parsed.data.gameId,
+    p_published: parsed.data.published === "true",
+    p_admin_id: admin.id,
+  });
+
+  if (!error && parsed.data.published === "true") {
+    // Live games are never "Pending".
+    await createSecretClient()
+      .from("games")
+      .update({ needs_review: false })
+      .eq("id", parsed.data.gameId);
+  }
+
+  // Refresh in every case so a stale list corrects itself.
+  revalidatePath("/games");
+  revalidatePath("/overview");
+  await refreshSite(["games"]);
+
+  if (error) {
+    console.error("set_game_published failed:", error.message);
+    throw new Error("Could not update the game.");
+  }
+}
+
+// ---------- Edit a game (title, description, SEO fields, thumbnail, preview video) ----------
+
+export type EditGameState = { error: string | null };
+
+function text(formData: FormData, name: string) {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : "";
+}
+
+const editSchema = z.object({
+  gameId: z.uuid(),
+  title: z.string().trim().min(1, "Title is required.").max(100, "Title is too long (100 max)."),
+  description: z.string().trim().max(2000, "Description is too long (2000 max)."),
+  metaTitle: z.string().trim().max(70, "SEO title is too long (70 max)."),
+  metaDescription: z.string().trim().max(160, "SEO description is too long (160 max)."),
+  categoryId: z.uuid("Choose a category."),
+  thumbFocusX: z.coerce.number().int().min(0).max(100),
+  tags: z.string(),
+  thumbnailUrl: z
+    .string()
+    .trim()
+    .refine((value) => {
+      if (value === "") return true;
+      try {
+        return new URL(value).protocol === "https:";
+      } catch {
+        return false;
+      }
+    }, "The thumbnail link must start with https://"),
+  previewUrl: z
+    .string()
+    .trim()
+    .max(2048, "The video link is too long.")
+    .refine((value) => {
+      if (value === "") return true;
+      try {
+        return new URL(value).protocol === "https:";
+      } catch {
+        return false;
+      }
+    }, "The video link must start with https://"),
+});
+
+// "Word Puzzle, kids" -> ["word-puzzle", "kids"]. Same shape the site uses for tags.
+function parseTags(raw: string): { tags: string[] } | { error: string } {
+  const tags = [
+    ...new Set(
+      raw
+        .split(",")
+        .map((tag) => tag.trim().toLowerCase().replace(/\s+/g, "-"))
+        .filter(Boolean),
+    ),
+  ];
+  if (tags.length > 15) return { error: "Use at most 15 tags." };
+  if (tags.some((tag) => !/^[a-z0-9-]{1,30}$/.test(tag))) {
+    return { error: "Tags can only use letters, numbers and dashes (30 characters max each)." };
+  }
+  return { tags };
+}
+
+export async function updateGame(_prev: EditGameState, formData: FormData): Promise<EditGameState> {
+  const admin = await requireAdmin();
+
+  const parsed = editSchema.safeParse({
+    gameId: text(formData, "gameId"),
+    title: text(formData, "title"),
+    description: text(formData, "description"),
+    metaTitle: text(formData, "metaTitle"),
+    metaDescription: text(formData, "metaDescription"),
+    categoryId: text(formData, "categoryId"),
+    thumbFocusX: text(formData, "thumbFocusX") || "50",
+    tags: text(formData, "tags"),
+    thumbnailUrl: text(formData, "thumbnailUrl"),
+    previewUrl: text(formData, "previewUrl"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input." };
+
+  const input = parsed.data;
+  const tagResult = parseTags(input.tags);
+  if ("error" in tagResult) return { error: tagResult.error };
+  const supabase = createSecretClient();
+
+  const { data: current, error: loadError } = await supabase
+    .from("games")
+    .select("thumbnail_url, preview_url")
+    .eq("id", input.gameId)
+    .maybeSingle();
+  if (loadError || !current) return { error: "That game was not found." };
+
+  const spec = thumbnailImage(input.gameId);
+  const file = formData.get("thumbnail");
+
+  // A new file wins over a pasted link. No file and no link (or the same link) keeps the thumbnail.
+  let newThumbnail: string | null = null;
+  let uploaded = false;
+  try {
+    if (isRealFile(file)) {
+      newThumbnail = await processAndUpload(file, spec);
+      uploaded = true;
+    } else if (input.thumbnailUrl && input.thumbnailUrl !== current.thumbnail_url) {
+      newThumbnail = input.thumbnailUrl;
+    }
+  } catch (error) {
+    if (error instanceof UserError) return { error: error.message };
+    console.error("thumbnail failed:", error);
+    return { error: "Could not process the image." };
+  }
+
+  // Preview video: a new file wins over a pasted link. "Remove" clears it. Otherwise it stays as it is.
+  const currentPreview = (current.preview_url as string | null) ?? null;
+  const video = formData.get("previewVideo");
+  let newPreview: string | null | undefined; // undefined = unchanged
+  let uploadedVideo = false;
+  try {
+    if (isRealFile(video)) {
+      newPreview = await uploadPreviewVideo(video, input.gameId);
+      uploadedVideo = true;
+    } else if (text(formData, "removePreview") === "1") {
+      newPreview = null;
+    } else if (input.previewUrl && input.previewUrl !== currentPreview) {
+      newPreview = input.previewUrl;
+    }
+  } catch (error) {
+    if (uploaded && newThumbnail) await removeUploadedImage(spec, newThumbnail);
+    if (error instanceof UserError) return { error: error.message };
+    console.error("preview video failed:", error);
+    return { error: "Could not process the video." };
+  }
+
+  const { error } = await supabase.rpc("update_game_details", {
+    p_game_id: input.gameId,
+    p_title: input.title,
+    p_description: input.description,
+    p_meta_title: input.metaTitle,
+    p_meta_description: input.metaDescription,
+    p_thumbnail_url: newThumbnail,
+    p_category_id: input.categoryId,
+    p_tags: tagResult.tags,
+    p_admin_id: admin.id,
+  });
+
+  if (error) {
+    console.error("update_game_details failed:", error.message);
+    if (uploaded && newThumbnail) await removeUploadedImage(spec, newThumbnail);
+    if (uploadedVideo && newPreview) await removeUploadedVideo(newPreview);
+    return { error: "Could not save the game." };
+  }
+
+  // Not part of the audited edit either: the preview video is only an extra on the cards and the banner.
+  if (newPreview !== undefined && newPreview !== currentPreview) {
+    const { error: previewError } = await supabase
+      .from("games")
+      .update({ preview_url: newPreview })
+      .eq("id", input.gameId);
+    if (previewError) {
+      console.error("preview_url update failed:", previewError.message);
+      if (uploadedVideo && newPreview) await removeUploadedVideo(newPreview);
+      return { error: "The game was saved, but the video could not be saved. Try the video again." };
+    }
+    await removeUploadedVideo(currentPreview);
+  }
+
+  // Not part of the audited edit: it only changes how the card crops the image.
+  const { error: focusError } = await supabase
+    .from("games")
+    .update({ thumb_focus_x: input.thumbFocusX })
+    .eq("id", input.gameId);
+  if (focusError) console.error("thumb_focus_x update failed:", focusError.message);
+
+  // Saving an edit takes a game out of Pending (it is then under Uploaded).
+  const { error: reviewError } = await supabase
+    .from("games")
+    .update({ needs_review: false })
+    .eq("id", input.gameId);
+  if (reviewError) console.error("needs_review update failed:", reviewError.message);
+
+  if (newThumbnail && newThumbnail !== current.thumbnail_url) {
+    await removeUploadedImage(spec, current.thumbnail_url as string);
+  }
+
+  revalidatePath("/games");
+  await refreshSite(["games"]);
+  redirect("/games");
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\lib\mappings.ts =====
+
+import "server-only";
+import { createSecretClient } from "@/lib/supabase/secret";
+
+export type ProviderOption = { provider: string; display_name: string };
+export type CategoryMapping = {
+  provider_category: string;
+  category_id: string;
+  categories: { name: string } | null;
+};
+export type TagMapping = { provider_tag: string; our_tag: string | null };
+export type Unmapped = { name: string; gameCount: number };
+
+export async function listProviderOptions(): Promise<ProviderOption[]> {
+  const { data, error } = await createSecretClient()
+    .from("providers")
+    .select("provider, display_name")
+    .order("provider");
+
+  if (error) throw new Error(`listProviderOptions failed: ${error.message}`);
+  return (data ?? []) as ProviderOption[];
+}
+
+export async function listCategoryMappings(provider: string): Promise<CategoryMapping[]> {
+  const { data, error } = await createSecretClient()
+    .from("category_mappings")
+    .select("provider_category, category_id, categories(name)")
+    .eq("provider", provider)
+    .order("provider_category");
+
+  if (error) throw new Error(`listCategoryMappings failed: ${error.message}`);
+  return (data ?? []) as unknown as CategoryMapping[];
+}
+
+export async function listUnmappedCategories(provider: string): Promise<Unmapped[]> {
+  const { data, error } = await createSecretClient().rpc("unmapped_provider_categories", {
+    p_provider: provider,
+  });
+
+  if (error) throw new Error(`listUnmappedCategories failed: ${error.message}`);
+  return ((data ?? []) as { category_name: string; game_count: number }[]).map((row) => ({
+    name: row.category_name,
+    gameCount: Number(row.game_count),
+  }));
+}
+
+export async function listTagMappings(provider: string): Promise<TagMapping[]> {
+  const { data, error } = await createSecretClient()
+    .from("tag_mappings")
+    .select("provider_tag, our_tag")
+    .eq("provider", provider)
+    .order("provider_tag");
+
+  if (error) throw new Error(`listTagMappings failed: ${error.message}`);
+  return (data ?? []) as TagMapping[];
+}
+
+export async function listUnmappedTags(provider: string): Promise<Unmapped[]> {
+  const { data, error } = await createSecretClient().rpc("unmapped_provider_tags", {
+    p_provider: provider,
+  });
+
+  if (error) throw new Error(`listUnmappedTags failed: ${error.message}`);
+  return ((data ?? []) as { tag_name: string; game_count: number }[]).map((row) => ({
+    name: row.tag_name,
+    gameCount: Number(row.game_count),
+  }));
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\lib\mappings-actions.ts =====
+
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireAdmin } from "@/lib/auth";
+import { normalizeProviderCategory, normalizeTag } from "@/lib/normalize";
+import { createSecretClient } from "@/lib/supabase/secret";
+
+const providerSlug = z
+  .string()
+  .regex(/^[a-z0-9-]+$/)
+  .min(2)
+  .max(40);
+const tagSlug = z
+  .string()
+  .regex(/^[a-z0-9-]+$/)
+  .min(1)
+  .max(60);
+
+async function audit(adminId: string, action: string, entityType: string, details: object) {
+  const { error } = await createSecretClient().from("audit_logs").insert({
+    admin_id: adminId,
+    action,
+    entity_type: entityType,
+    details,
+  });
+  if (error) {
+    console.error("audit log failed:", error.message);
+    throw new Error("The change was saved, but the audit log entry failed.");
+  }
+}
+
+function text(formData: FormData, key: string) {
+  return String(formData.get(key) ?? "");
+}
+
+export async function addCategoryMapping(formData: FormData) {
+  // First line of every Server Action.
+  const admin = await requireAdmin();
+
+  const parsed = z
+    .object({
+      provider: providerSlug,
+      providerCategory: z.string().min(1).max(100),
+      categoryId: z.uuid(),
+    })
+    .safeParse({
+      provider: text(formData, "provider"),
+      providerCategory: normalizeProviderCategory(text(formData, "providerCategory")),
+      categoryId: text(formData, "categoryId"),
+    });
+  if (!parsed.success) throw new Error("Invalid request.");
+
+  const { provider, providerCategory, categoryId } = parsed.data;
+  const supabase = createSecretClient();
+
+  const { error } = await supabase
+    .from("category_mappings")
+    .upsert(
+      { provider, provider_category: providerCategory, category_id: categoryId },
+      { onConflict: "provider,provider_category" },
+    );
+  if (error) {
+    console.error("addCategoryMapping failed:", error.message);
+    throw new Error("Could not save the category mapping.");
+  }
+
+  // Fill the empty category of pending games that use this provider category.
+  const { data: applied, error: applyError } = await supabase.rpc("apply_category_mappings", {
+    p_provider: provider,
+  });
+  if (applyError) {
+    console.error("apply_category_mappings failed:", applyError.message);
+    throw new Error("The mapping was saved, but pending games were not updated.");
+  }
+
+  await audit(admin.id, "category_mapping.add", "category_mapping", {
+    provider,
+    provider_category: providerCategory,
+    category_id: categoryId,
+    pending_games_updated: applied,
+  });
+
+  revalidatePath("/categories");
+  revalidatePath("/moderation");
+}
+
+export async function deleteCategoryMapping(formData: FormData) {
+  const admin = await requireAdmin();
+
+  const parsed = z
+    .object({ provider: providerSlug, providerCategory: z.string().min(1).max(100) })
+    .safeParse({
+      provider: text(formData, "provider"),
+      providerCategory: text(formData, "providerCategory"),
+    });
+  if (!parsed.success) throw new Error("Invalid request.");
+
+  const { provider, providerCategory } = parsed.data;
+
+  const { error } = await createSecretClient()
+    .from("category_mappings")
+    .delete()
+    .eq("provider", provider)
+    .eq("provider_category", providerCategory);
+  if (error) {
+    console.error("deleteCategoryMapping failed:", error.message);
+    throw new Error("Could not delete the category mapping.");
+  }
+
+  await audit(admin.id, "category_mapping.delete", "category_mapping", {
+    provider,
+    provider_category: providerCategory,
+  });
+
+  revalidatePath("/categories");
+}
+
+export async function addTagMapping(formData: FormData) {
+  const admin = await requireAdmin();
+
+  const remove = formData.get("remove") === "on";
+  const parsed = z
+    .object({
+      provider: providerSlug,
+      providerTag: tagSlug,
+      ourTag: tagSlug.nullable(),
+    })
+    .safeParse({
+      provider: text(formData, "provider"),
+      providerTag: normalizeTag(text(formData, "providerTag")),
+      ourTag: remove ? null : normalizeTag(text(formData, "ourTag")),
+    });
+  if (!parsed.success) throw new Error("Invalid request.");
+
+  const { provider, providerTag, ourTag } = parsed.data;
+
+  const { error } = await createSecretClient()
+    .from("tag_mappings")
+    .upsert(
+      { provider, provider_tag: providerTag, our_tag: ourTag },
+      { onConflict: "provider,provider_tag" },
+    );
+  if (error) {
+    console.error("addTagMapping failed:", error.message);
+    throw new Error("Could not save the tag mapping.");
+  }
+
+  await audit(admin.id, "tag_mapping.add", "tag_mapping", {
+    provider,
+    provider_tag: providerTag,
+    our_tag: ourTag,
+  });
+
+  revalidatePath("/tags");
+}
+
+export async function deleteTagMapping(formData: FormData) {
+  const admin = await requireAdmin();
+
+  const parsed = z.object({ provider: providerSlug, providerTag: tagSlug }).safeParse({
+    provider: text(formData, "provider"),
+    providerTag: text(formData, "providerTag"),
+  });
+  if (!parsed.success) throw new Error("Invalid request.");
+
+  const { provider, providerTag } = parsed.data;
+
+  const { error } = await createSecretClient()
+    .from("tag_mappings")
+    .delete()
+    .eq("provider", provider)
+    .eq("provider_tag", providerTag);
+  if (error) {
+    console.error("deleteTagMapping failed:", error.message);
+    throw new Error("Could not delete the tag mapping.");
+  }
+
+  await audit(admin.id, "tag_mapping.delete", "tag_mapping", {
+    provider,
+    provider_tag: providerTag,
+  });
+
+  revalidatePath("/tags");
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\lib\moderation.ts =====
+
+import "server-only";
+import { createSecretClient } from "@/lib/supabase/secret";
+
+export const STATUSES = ["pending", "invalid", "rejected", "approved"] as const;
+export type StagedStatus = (typeof STATUSES)[number];
+
+export type StagedGame = {
+  id: string;
+  provider: string;
+  provider_game_id: string;
+  slug: string | null;
+  title: string | null;
+  description: string | null;
+  thumbnail_url: string | null;
+  embed_url: string | null;
+  provider_category: string | null;
+  category_id: string | null;
+  tags: string[];
+  devices: string[];
+  status: StagedStatus;
+  validation_errors: unknown;
+  reviewed_at: string | null;
+  created_at: string;
+};
+
+export type Category = { id: string; slug: string; name: string };
+
+const COLUMNS =
+  "id, provider, provider_game_id, slug, title, description, thumbnail_url, embed_url, provider_category, category_id, tags, devices, status, validation_errors, reviewed_at, created_at";
+
+export async function listStaged(status: StagedStatus): Promise<StagedGame[]> {
+  const { data, error } = await createSecretClient()
+    .from("staged_games")
+    .select(COLUMNS)
+    .eq("status", status)
+    .order("created_at", { ascending: false })
+    .order("id")
+    .limit(200);
+
+  if (error) throw new Error(`listStaged failed: ${error.message}`);
+  return (data ?? []) as StagedGame[];
+}
+
+export async function getStaged(id: string): Promise<StagedGame | null> {
+  const { data, error } = await createSecretClient()
+    .from("staged_games")
+    .select(COLUMNS)
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw new Error(`getStaged failed: ${error.message}`);
+  return (data as StagedGame | null) ?? null;
+}
+
+export async function listCategories(): Promise<Category[]> {
+  const { data, error } = await createSecretClient()
+    .from("categories")
+    .select("id, slug, name")
+    .order("name");
+
+  if (error) throw new Error(`listCategories failed: ${error.message}`);
+  return (data ?? []) as Category[];
+}
+
+// validation_errors is free-form JSON, so turn whatever is inside into readable lines.
+export function formatValidationErrors(value: unknown): string[] {
+  if (value === null || value === undefined) return [];
+
+  const one = (item: unknown): string => {
+    if (typeof item === "string") return item;
+    if (item && typeof item === "object") {
+      const o = item as { path?: unknown; message?: unknown };
+      if (typeof o.message === "string") {
+        const path = Array.isArray(o.path) ? o.path.join(".") : "";
+        return path ? `${path}: ${o.message}` : o.message;
+      }
+    }
+    return JSON.stringify(item);
+  };
+
+  if (Array.isArray(value)) return value.map(one);
+  if (typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>).map(
+      ([key, v]) => `${key}: ${typeof v === "string" ? v : JSON.stringify(v)}`,
+    );
+  }
+  return [String(value)];
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\lib\moderation-lists.ts =====
+
+import "server-only";
+import type { StagedGame, StagedStatus } from "@/lib/moderation";
+import { createSecretClient } from "@/lib/supabase/secret";
+
+const COLUMNS =
+  "id, provider, provider_game_id, slug, title, description, thumbnail_url, embed_url, provider_category, category_id, tags, devices, status, validation_errors, reviewed_at, created_at";
+
+// Like listStaged(), but returns more rows (the Moderation tabs are split and paged in code).
+export async function listAllStaged(status: StagedStatus): Promise<StagedGame[]> {
+  const { data, error } = await createSecretClient()
+    .from("staged_games")
+    .select(COLUMNS)
+    .eq("status", status)
+    .order("created_at", { ascending: false })
+    .order("id")
+    .limit(1000);
+
+  if (error) throw new Error(`listAllStaged failed: ${error.message}`);
+  return (data ?? []) as StagedGame[];
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\lib\moderation-rules.ts =====
+
+import "server-only";
+import { liveGameKeys } from "@/lib/diff";
+import { formatValidationErrors, type StagedGame } from "@/lib/moderation";
+import { createSecretClient } from "@/lib/supabase/secret";
+
+// ---------------------------------------------------------------------------------------------
+// MODERATION RULES. A pending game that passes every rule below can be approved automatically
+// (it then lands in Games > Pending, hidden). A game that breaks one stays in Moderation.
+// To change the rules, edit the checks in checkRules() or the word lists below.
+// Each failed check is shown on the game.
+// ---------------------------------------------------------------------------------------------
+
+export const RULE_DESCRIPTIONS = [
+  "No validation errors from the import",
+  "Has a game link (embed)",
+  "Its category is mapped to one of ours",
+  "Has a valid slug that no other game uses",
+  "Is a new game (updates of games already on the site always need a manual look)",
+  "No sexual, offensive, hateful or extreme words in the title, description, tags or category",
+];
+
+// ---------------------------------------------------------------------------------------------
+// WORD LISTS. A word list only reads what is WRITTEN. It cannot see a picture or play a game, so
+// it is a safety net, not a guarantee. A match never rejects a game: it only keeps it in
+// Moderation for a manual look (and you still see the thumbnail before you press Publish).
+//
+//   words  = matched as whole words only ("sex" does not match "Essex").
+//   inside = matched anywhere inside a word ("porn" also matches "pornhub").
+//
+// Add or remove words freely. Spellings like "s3x" or "sh1t" are caught too.
+// ---------------------------------------------------------------------------------------------
+
+type WordGroup = { label: string; words: string[]; inside?: string[] };
+
+const GROUPS: WordGroup[] = [
+  {
+    label: "sexual content",
+    words: [
+      "sex",
+      "sexy",
+      "sexual",
+      "sexually",
+      "nude",
+      "nudes",
+      "nudity",
+      "naked",
+      "erotic",
+      "fetish",
+      "stripper",
+      "striptease",
+      "lingerie",
+      "onlyfans",
+      "escort",
+      "milf",
+      "boob",
+      "boobs",
+      "tits",
+      "nipple",
+      "nipples",
+      "penis",
+      "vagina",
+      "dildo",
+      "blowjob",
+      "masturbate",
+      "masturbation",
+      "horny",
+      "orgy",
+      "slut",
+      "whore",
+      "prostitute",
+      "cum",
+      "anal",
+      "18+",
+      "adult",
+      "adults only",
+    ],
+    inside: ["porn", "hentai", "nsfw", "xxx"],
+  },
+  {
+    label: "offensive language",
+    words: ["shit", "shitty", "bitch", "asshole", "bastard", "motherfucker"],
+    inside: ["fuck", "cunt"],
+  },
+  {
+    label: "hate speech",
+    words: [
+      "faggot",
+      "fag",
+      "fags",
+      "retard",
+      "retarded",
+      "tranny",
+      "chink",
+      "spic",
+      "kike",
+      "gook",
+      "wetback",
+      "paki",
+      "kkk",
+      "nazi",
+      "nazis",
+      "heil",
+      "white power",
+    ],
+    inside: ["nigg"],
+  },
+  {
+    label: "violence or abuse",
+    words: [
+      "rape",
+      "raped",
+      "rapist",
+      "molest",
+      "pedophile",
+      "paedophile",
+      "pedo",
+      "incest",
+      "bestiality",
+      "necrophilia",
+      "gore",
+      "beheading",
+      "suicide",
+    ],
+  },
+  {
+    label: "drugs",
+    words: ["cocaine", "heroin", "meth"],
+  },
+];
+
+const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const COMPILED = GROUPS.map((group) => {
+  const parts: string[] = [];
+  if (group.words.length > 0) {
+    parts.push(`(?<![a-z0-9])(?:${group.words.map(escape).join("|")})(?![a-z0-9])`);
+  }
+  if (group.inside?.length) {
+    parts.push(`(?:${group.inside.map(escape).join("|")})`);
+  }
+  return { label: group.label, pattern: new RegExp(parts.join("|"), "i") };
+});
+
+// "s3x" -> "sex", "sh1t" -> "shit", "p0rn" -> "porn"
+const LEET: Record<string, string> = {
+  "@": "a",
+  "0": "o",
+  "1": "i",
+  "3": "e",
+  "4": "a",
+  "5": "s",
+  $: "s",
+};
+const unleet = (text: string) => text.replace(/[@01345$]/g, (c) => LEET[c] ?? c);
+
+// Never show the bad word itself on the page: "n****".
+const mask = (word: string) => word.charAt(0) + "*".repeat(Math.max(word.length - 1, 1));
+
+function searchText(game: StagedGame): string {
+  return [
+    game.title ?? "",
+    game.description ?? "",
+    game.slug ?? "",
+    game.provider_category ?? "",
+    ...game.tags,
+  ]
+    .join(" ")
+    .toLowerCase();
+}
+
+function flaggedWordIn(game: StagedGame): string | null {
+  const text = searchText(game);
+  const variants = [text, unleet(text)];
+
+  for (const { label, pattern } of COMPILED) {
+    for (const variant of variants) {
+      const match = pattern.exec(variant);
+      if (match) return `possible ${label} (${mask(match[0])})`;
+    }
+  }
+  return null;
+}
+
+// True when a sexual word is written in the title, description, tags or category.
+// Moderation shows these games in their own "Sexual" tab.
+export function isSexual(game: StagedGame): boolean {
+  const group = COMPILED.find((g) => g.label === "sexual content");
+  if (!group) return false;
+  const text = searchText(game);
+  return group.pattern.test(text) || group.pattern.test(unleet(text));
+}
+
+export type RuleContext = {
+  usedSlugs: Set<string>;
+  liveKeys: Set<string>;
+};
+
+export async function loadRuleContext(games: StagedGame[]): Promise<RuleContext> {
+  const { data, error } = await createSecretClient().from("games").select("slug").limit(10000);
+  if (error) throw new Error(`rule context failed: ${error.message}`);
+
+  return {
+    usedSlugs: new Set((data ?? []).map((row) => row.slug as string)),
+    liveKeys: await liveGameKeys(games),
+  };
+}
+
+// Returns the reasons why this game must be checked by hand. An empty list means it passes.
+export function checkRules(game: StagedGame, ctx: RuleContext): string[] {
+  const problems: string[] = [];
+
+  if (formatValidationErrors(game.validation_errors).length > 0) {
+    problems.push("has validation errors");
+  }
+  if (!game.embed_url || !game.embed_url.trim()) problems.push("no game link");
+  if (!game.category_id) problems.push("category not mapped");
+
+  if (!game.slug || !/^[a-z0-9-]+$/.test(game.slug)) {
+    problems.push("bad or missing slug");
+  } else if (ctx.usedSlugs.has(game.slug)) {
+    problems.push("slug already used");
+  }
+
+  if (ctx.liveKeys.has(game.provider + ":" + game.provider_game_id)) {
+    problems.push("update of a game already on the site");
+  }
+
+  const flagged = flaggedWordIn(game);
+  if (flagged) problems.push(flagged);
+
+  return problems;
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\admin\src\lib\refresh-site.ts =====
+
+// Tells the public site to drop its cached copy, so an admin change shows up right away.
+// Needs WEB_URL and REVALIDATE_SECRET in the admin .env.local (the same secret as in the site).
+export async function refreshSite(tags: Array<"games" | "banners" | "categories">) {
+  const base = process.env.WEB_URL;
+  const secret = process.env.REVALIDATE_SECRET;
+
+  if (!base || !secret) {
+    console.warn("refreshSite skipped: WEB_URL or REVALIDATE_SECRET is not set.");
+    return;
+  }
+
+  try {
+    const response = await fetch(new URL("/api/revalidate", base), {
+      method: "POST",
+      headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+      body: JSON.stringify({ tags }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) console.warn(`refreshSite failed: HTTP ${response.status}`);
+  } catch (error) {
+    // The change is already saved. The site still catches up when its cache runs out.
+    console.warn("refreshSite failed:", error instanceof Error ? error.message : error);
+  }
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\app\(public)\game\[slug]\page.tsx =====
+
+import { ArrowLeft, ChevronRight } from "lucide-react";
+import { iconProps } from "@/components/game/icon-style";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { actionButton } from "@/components/game/action-styles";
+import { DeviceIcon } from "@/components/game/DeviceIcon";
+import { FavoriteAction } from "@/components/game/FavoriteButton";
+import { GameCard } from "@/components/game/GameCard";
+import { GamePlayer } from "@/components/game/GamePlayer";
+import { GameRating } from "@/components/game/GameRating";
+import { PlayCount } from "@/components/game/PlayCount";
+import { GameReport } from "@/components/game/GameReport";
+import { GameDesktopNotice, GameQr, ShareButton } from "@/components/game/GameShare";
+import { GameVotes } from "@/components/game/GameVotes";
+import { t } from "@/i18n";
+import { JsonLd } from "@/components/site/JsonLd";
+import { getGameBySlug, getRelatedGames, type Game } from "@/lib/games";
+import { siteConfig } from "@/lib/site";
+
+// Structured data for search engines: tells them this page is a free game that is played in the browser.
+// No star rating on purpose: likes and dislikes are not a star rating, and search engines dislike a made-up one.
+function gameJsonLd(game: Game): Record<string, unknown> {
+  const genre = game.categorySlug
+    ? game.categorySlug.charAt(0).toUpperCase() + game.categorySlug.slice(1)
+    : undefined;
+
+  let image: string | undefined;
+  try {
+    image = new URL(game.thumbnailUrl, siteConfig.url).toString();
+  } catch {
+    image = undefined;
+  }
+
+  const published = game.createdAt ? new Date(game.createdAt) : null;
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    name: game.title,
+    url: siteConfig.url + "/game/" + game.slug,
+    applicationCategory: "Game",
+    gamePlatform: "Web browser",
+    operatingSystem: "Any",
+    isAccessibleForFree: true,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+    ...(game.description ? { description: game.description } : {}),
+    ...(image ? { image } : {}),
+    ...(genre ? { genre } : {}),
+    ...(game.tags.length > 0 ? { keywords: game.tags.join(", ") } : {}),
+    ...(published && !Number.isNaN(published.getTime())
+      ? { datePublished: published.toISOString() }
+      : {}),
+    ...(game.provider ? { publisher: { "@type": "Organization", name: game.provider } } : {}),
+  };
+}
+
+type Params = Promise<{ slug: string }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { slug } = await params;
+
+  try {
+    const game = await getGameBySlug(slug);
+    if (!game) return { title: t("game.notFound") };
+
+    return {
+      title: game.metaTitle || game.title,
+      description: game.metaDescription || game.description || undefined,
+      alternates: { canonical: "/game/" + game.slug },
+    };
+  } catch {
+    return { title: "BerryBlue" };
+  }
+}
+// The page itself asks for no data, it only adds Suspense. The data is read inside GameContent.
+export default function GamePage({ params }: { params: Params }) {
+  return (
+    <main>
+      <Suspense fallback={<GamePageSkeleton />}>
+        <GameContent params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function GameContent({ params }: { params: Params }) {
+  const { slug } = await params;
+  const game = await getGameBySlug(slug);
+
+  if (!game) notFound();
+
+  const related = await getRelatedGames(game);
+
+  // A game that is not made for desktop gets a notice and a QR button on desktop screens.
+  const madeForDesktop = game.devices.includes("desktop");
+
+  return (
+    <div className="flex flex-col gap-5 sm:gap-8 md:gap-10">
+      <JsonLd data={gameJsonLd(game)} />
+      <div className="flex items-center gap-3 md:-mb-5">
+        <Link
+          href="/games"
+          aria-label={t("game.backToGames")}
+          title={t("game.backToGames")}
+          className={actionButton + " shrink-0 !size-9"}
+        >
+          <ArrowLeft {...iconProps} size={18} aria-hidden="true" />
+        </Link>
+        <div className="min-w-0">
+          <h1 className="text-xl font-[600] max-sm:text-lg max-sm:leading-tight md:text-2xl">
+            {game.title}
+          </h1>
+          {/* Info row: like percentage and views. The category is a pill in the About section. */}
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+            <Suspense fallback={null}>
+              <GameRating gameId={game.id} className="font-medium" />
+            </Suspense>
+            <Suspense fallback={null}>
+              <PlayCount gameId={game.id} icon="eye" />
+            </Suspense>
+          </div>
+        </div>
+      </div>
+
+      <GamePlayer
+        gameId={game.id}
+        slug={game.slug}
+        title={game.title}
+        thumbnailUrl={game.thumbnailUrl}
+        embedUrl={game.embedUrl}
+        notice={madeForDesktop ? undefined : <GameDesktopNotice />}
+        stats={
+          <>
+            <Suspense fallback={null}>
+              <GameVotes gameId={game.id} />
+            </Suspense>
+          </>
+        }
+        actions={
+          <>
+            <FavoriteAction slug={game.slug} />
+          </>
+        }
+        meta={
+          <>
+            <ShareButton title={game.title} />
+            <GameReport gameId={game.id} />
+            <GameQr />
+          </>
+        }
+      />
+
+      <section aria-labelledby="about-heading" className="flex flex-col gap-3 sm:gap-4">
+        <h2 id="about-heading" className="text-base font-[600]">
+          {t("game.about")}
+        </h2>
+        {game.description && (
+          <p className="text-muted max-sm:text-[15px] max-sm:leading-relaxed">{game.description}</p>
+        )}
+
+        <ul className="flex flex-wrap gap-2">
+          <li>
+            <Link
+              href={"/category/" + game.categorySlug}
+              className="inline-block rounded-full bg-brand/15 px-3 py-1 text-xs capitalize text-brand hover:bg-brand/25"
+            >
+              {game.categorySlug}
+            </Link>
+          </li>
+          {game.tags.map((tag) => (
+            <li key={tag}>
+              <Link
+                href={"/tag/" + encodeURIComponent(tag)}
+                className="inline-block rounded-full bg-foreground/10 px-3 py-1 text-xs text-foreground transition-colors hover:bg-foreground/20"
+              >
+                {tag}
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-muted">
+          <span className="text-sm">{t("game.devices")}</span>
+          <ul aria-label={t("game.devices")} className="flex flex-wrap gap-3">
+            {game.devices.map((device) => (
+              <li key={device} className="flex items-center gap-1.5 text-sm">
+                <DeviceIcon device={device} />
+                <span>{t(`devices.${device}`)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {related.length > 0 && (
+        <section aria-labelledby="related-heading">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="related-heading" className="text-base font-[600]">
+              {t("game.related")}
+            </h2>
+            <div className="-mr-2 flex items-center gap-1">
+              <Link
+                href="/games"
+                rel="nofollow"
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-brand transition-colors hover:underline"
+              >
+                {t("home.viewAll")}
+              </Link>
+              {/* Phone only: desktop keeps its current layout. */}
+              <Link
+                href={"/category/" + game.categorySlug}
+                className="inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-sm text-brand transition-colors hover:underline sm:hidden"
+              >
+                {t("game.seeAll")}
+                <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+          <ul className="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:gap-4 md:grid-cols-4 md:gap-4 lg:grid-cols-5 xl:grid-cols-6 xl:gap-4">
+            {related.map((item) => (
+              <li key={item.id}>
+                <GameCard game={item} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function GamePageSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex animate-pulse flex-col gap-5 sm:gap-8 md:gap-10">
+      <div className="flex items-start gap-3">
+        <div className="size-10 shrink-0 rounded-full bg-border sm:size-11" />
+        <div className="flex flex-col gap-2">
+          <div className="h-8 w-48 rounded-lg bg-border" />
+          <div className="h-4 w-24 rounded-lg bg-border" />
+        </div>
+      </div>
+      <div className="aspect-video w-full rounded-2xl bg-border" />
+    </div>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\app\(public)\games\page.tsx =====
+
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { GameCard, GameCardSkeleton } from "@/components/game/GameCard";
+import { GamesFilterBar, SortMenu } from "@/components/game/GamesFilterBar";
+import { Pagination } from "@/components/game/Pagination";
+import { t } from "@/i18n";
+import { getCategories, getGamesPage } from "@/lib/games";
+import { PAGE_SIZE, parseGamesQuery, type GamesFilters, type SortName } from "@/lib/games-query";
+import { getTags } from "@/lib/tags";
+
+export const metadata: Metadata = {
+  title: t("games.title"),
+};
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default function GamesPage({ searchParams }: { searchParams: SearchParams }) {
+  return (
+    <main>
+      <h1 className="text-xl font-bold md:text-3xl">{t("games.title")}</h1>
+      <div className="mt-4">
+        <Suspense fallback={<GamesGridSkeleton />}>
+          <GamesContent searchParams={searchParams} />
+        </Suspense>
+      </div>
+    </main>
+  );
+}
+
+async function GamesContent({ searchParams }: { searchParams: SearchParams }) {
+  const query = parseGamesQuery(await searchParams);
+  const [categories, tags] = await Promise.all([getCategories(), getTags()]);
+
+  // Only values that really exist reach the database (and the cache).
+  const filters: GamesFilters = {
+    category: categories.some((c) => c.slug === query.category) ? query.category : undefined,
+    device: query.device,
+    tag: tags.some((option) => option.tag === query.tag) ? query.tag : undefined,
+  };
+  const hasFilters = Boolean(filters.category || filters.device || filters.tag);
+
+  const { sort, page } = query;
+  const result = await getGamesPage(sort, page, filters);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <GamesFilterBar sort={sort} filters={filters} categories={categories} tags={tags} />
+      <ResultsBody
+        sort={sort}
+        page={page}
+        filters={filters}
+        hasFilters={hasFilters}
+        result={result}
+      />
+    </div>
+  );
+}
+
+function ResultsBody({
+  sort,
+  page,
+  filters,
+  hasFilters,
+  result,
+}: {
+  sort: SortName;
+  page: number;
+  filters: GamesFilters;
+  hasFilters: boolean;
+  result: Awaited<ReturnType<typeof getGamesPage>>;
+}) {
+  if (!result) return <p className="text-muted">{t("games.error")}</p>;
+  if (page > result.pageCount) notFound();
+
+  const from = (page - 1) * PAGE_SIZE + 1;
+  const to = from + result.games.length - 1;
+
+  return (
+    <>
+      {result.total === 0 ? (
+        <p className="text-muted">{hasFilters ? t("games.noMatch") : t("games.empty")}</p>
+      ) : (
+        <>
+          <div className="relative flex items-center justify-between gap-3">
+            <p className="text-sm text-muted">
+              {t("games.showing", { from, to, total: result.total })}
+            </p>
+            <div className="sm:hidden">
+              <SortMenu sort={sort} filters={filters} variant="plain" />
+            </div>
+          </div>
+          <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            {result.games.map((game, index) => (
+              <li key={game.id}>
+                <GameCard game={game} priority={index < 4} />
+              </li>
+            ))}
+          </ul>
+          <Pagination sort={sort} filters={filters} page={page} pageCount={result.pageCount} />
+        </>
+      )}
+    </>
+  );
+}
+
+function GamesGridSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+      {Array.from({ length: PAGE_SIZE }, (_, i) => (
+        <GameCardSkeleton key={i} />
+      ))}
+    </div>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\app\(public)\search\page.tsx =====
+
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { GameCard, GameCardSkeleton } from "@/components/game/GameCard";
+import { t } from "@/i18n";
+import { searchGames } from "@/lib/games";
+import { parseSearchQuery } from "@/lib/search-query";
+
+// Search result pages should not show up in Google.
+export const metadata: Metadata = {
+  title: t("search.title"),
+  robots: { index: false },
+};
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+export default function SearchPage({ searchParams }: { searchParams: SearchParams }) {
+  return (
+    <main>
+      <h1 className="text-2xl font-bold md:text-4xl">{t("search.title")}</h1>
+      <div className="mt-4">
+        <Suspense fallback={<ResultsSkeleton />}>
+          <SearchResults searchParams={searchParams} />
+        </Suspense>
+      </div>
+    </main>
+  );
+}
+
+async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
+  const query = parseSearchQuery(await searchParams);
+
+  if (!query) return <p className="text-muted">{t("search.tooShort")}</p>;
+
+  const games = await searchGames(query);
+
+  if (!games) return <p className="text-muted">{t("search.error")}</p>;
+  if (games.length === 0) return <p className="text-muted">{t("search.empty", { query })}</p>;
+
+  return (
+    <>
+      <p className="text-sm text-muted" aria-live="polite">
+        {t("search.results", { count: games.length, query })}
+      </p>
+      <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        {games.map((game, index) => (
+          <li key={game.id}>
+            <GameCard game={game} priority={index < 4} />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function ResultsSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {Array.from({ length: 8 }, (_, i) => (
+        <GameCardSkeleton key={i} />
+      ))}
+    </div>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\app\(public)\tag\[slug]\page.tsx =====
+
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { GameCard, GameCardSkeleton } from "@/components/game/GameCard";
+import { t } from "@/i18n";
+import { getTagGames } from "@/lib/games";
+
+type Params = Promise<{ slug: string }>;
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { slug } = await params;
+  return { title: t("tag.title", { tag: slug }) };
+}
+
+export default function TagPage({ params }: { params: Params }) {
+  return (
+    <main>
+      <Suspense fallback={<ListSkeleton />}>
+        <TagContent params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function TagContent({ params }: { params: Params }) {
+  const { slug } = await params;
+  const games = await getTagGames(slug);
+
+  // Koi game is tag ka nahi (ya tag ghalat likha hai): 404.
+  if (games.length === 0) notFound();
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <Link href="/games" className="text-sm text-muted hover:underline">
+          &larr; {t("game.backToGames")}
+        </Link>
+        <h1 className="mt-2 text-2xl font-bold capitalize md:text-4xl">
+          {t("tag.title", { tag: slug })}
+        </h1>
+      </div>
+
+      <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {games.map((game, index) => (
+          <li key={game.id}>
+            <GameCard game={game} priority={index < 4} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {Array.from({ length: 8 }, (_, i) => (
+        <GameCardSkeleton key={i} />
+      ))}
+    </div>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\app\api\games\by-slugs\route.ts =====
+
+import { NextResponse, type NextRequest } from "next/server";
+import { getGamesBySlugs } from "@/lib/games";
+
+const MAX_SLUGS = 50;
+const SLUG_OK = /^[A-Za-z0-9_-]{1,100}$/;
+const DESCRIPTION_MAX = 200;
+
+// ?slugs=a,b,c  ->  only the fields a game card needs.
+export async function GET(request: NextRequest) {
+  const slugs = (request.nextUrl.searchParams.get("slugs") ?? "")
+    .split(",")
+    .map((slug) => slug.trim())
+    .filter((slug) => SLUG_OK.test(slug))
+    .slice(0, MAX_SLUGS);
+
+  const games = await getGamesBySlugs(slugs);
+  if (!games) return NextResponse.json({ games: [] }, { status: 503 });
+
+  return NextResponse.json({
+    games: games.map(
+      ({
+        slug,
+        title,
+        description,
+        categorySlug,
+        devices,
+        tags,
+        thumbnailUrl,
+        playCount,
+        likeCount,
+      }) => ({
+        slug,
+        title,
+        description: description.slice(0, DESCRIPTION_MAX),
+        categorySlug,
+        devices,
+        tags,
+        thumbnailUrl,
+        playCount,
+        likeCount,
+      }),
+    ),
+  });
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\app\api\revalidate\route.ts =====
+
+import { timingSafeEqual } from "node:crypto";
+import { revalidateTag } from "next/cache";
+
+// The admin app calls this after a change, so the site shows it right away
+// instead of waiting for the cache to run out.
+const ALLOWED_TAGS = new Set(["games", "banners", "categories"]);
+
+function sameSecret(received: string, expected: string) {
+  const a = Buffer.from(received);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export async function POST(request: Request) {
+  const secret = process.env.REVALIDATE_SECRET;
+  const received = request.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
+
+  // No secret configured = the route is closed for everybody.
+  if (!secret || !sameSecret(received, secret)) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
+  const body = (await request.json().catch(() => null)) as { tags?: unknown } | null;
+  const tags = Array.isArray(body?.tags)
+    ? body.tags.filter((tag): tag is string => typeof tag === "string" && ALLOWED_TAGS.has(tag))
+    : [];
+
+  for (const tag of tags) revalidateTag(tag, { expire: 0 });
+
+  return Response.json({ ok: true, tags });
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\app\design-system\page.tsx =====
+
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/Button";
+import { GameCard, GameCardSkeleton, type GameCardData } from "@/components/game/GameCard";
+import { Mascot } from "@/components/shared/Mascot";
+import { siteConfig } from "@/lib/site";
+
+export const metadata: Metadata = {
+  title: "Design system",
+  robots: { index: false, follow: false },
+};
+
+const swatches = [
+  { name: "background", className: "bg-background" },
+  { name: "surface", className: "bg-surface" },
+  { name: "border", className: "bg-border" },
+  { name: "muted", className: "bg-muted" },
+  { name: "brand", className: "bg-brand" },
+  { name: "accent", className: "bg-accent" },
+];
+
+const games: GameCardData[] = [
+  {
+    slug: "puzzle-blocks",
+    title: "Puzzle Blocks",
+    categorySlug: "puzzle",
+    tags: ["brain", "casual"],
+    devices: ["mobile", "desktop"],
+    thumbnailUrl: "/thumbs/puzzle-blocks.svg",
+  },
+  {
+    slug: "speed-racer",
+    title: "Speed Racer",
+    categorySlug: "racing",
+    tags: ["cars", "fast"],
+    devices: ["mobile", "tablet", "desktop"],
+    thumbnailUrl: "/thumbs/speed-racer.svg",
+  },
+  {
+    slug: "word-quest",
+    title: "Word Quest",
+    categorySlug: "word",
+    tags: ["letters"],
+    devices: ["mobile"],
+    thumbnailUrl: "/thumbs/word-quest.svg",
+  },
+  {
+    slug: "tower-guard",
+    title: "Tower Guard",
+    categorySlug: "strategy",
+    tags: [],
+    devices: ["desktop"],
+    thumbnailUrl: "/thumbs/tower-guard.svg",
+  },
+];
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mt-10">
+      <h2 className="mb-4 border-b border-border pb-2 text-lg font-bold">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+export default function DesignSystemPage() {
+  return (
+    <main className="mx-auto max-w-5xl p-4 md:p-8">
+      <h1 className="text-2xl font-bold text-brand md:text-4xl">{siteConfig.name} design system</h1>
+      <p className="mt-2 text-muted">
+        Internal page: colours, buttons, cards, mascot, mobile preview.
+      </p>
+
+      <Section title="Colours">
+        <div className="grid grid-cols-3 gap-3 md:grid-cols-6">
+          {swatches.map((s) => (
+            <div key={s.name}>
+              <div className={"h-16 rounded-lg border border-border " + s.className} />
+              <p className="mt-1 text-xs text-muted">{s.name}</p>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Typography">
+        <p className="text-3xl font-bold">Heading large</p>
+        <p className="text-xl font-semibold">Heading medium</p>
+        <p>Body text for descriptions and paragraphs.</p>
+        <p className="text-sm text-muted">Small muted text for hints and labels.</p>
+      </Section>
+
+      <Section title="Buttons">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button>Primary</Button>
+          <Button variant="secondary">Secondary</Button>
+          <Button variant="ghost">Ghost</Button>
+          <Button size="lg">Large</Button>
+          <Button disabled>Disabled</Button>
+        </div>
+      </Section>
+
+      <Section title="Mascot (placeholder)">
+        <div className="flex items-end gap-4">
+          <Mascot size={64} />
+          <Mascot size={96} />
+          <Mascot size={144} />
+        </div>
+      </Section>
+
+      <Section title="Game cards">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
+          {games.map((game) => (
+            <GameCard key={game.slug} game={game} />
+          ))}
+        </div>
+        <h3 className="mb-3 mt-6 text-sm font-semibold text-muted">Loading skeletons</h3>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
+          {games.map((game) => (
+            <GameCardSkeleton key={game.slug} />
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Mobile preview (375px)">
+        <div className="mx-auto w-[375px] max-w-full rounded-[2rem] border-4 border-border bg-background p-3">
+          <p className="mb-3 text-center font-bold text-brand">{siteConfig.name}</p>
+          <div className="grid grid-cols-2 gap-3">
+            {games.map((game) => (
+              <GameCard key={game.slug} game={game} />
+            ))}
+          </div>
+        </div>
+      </Section>
+    </main>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\components\game\GameCard.tsx =====
+
+import Image from "next/image";
+import Link from "next/link";
+import type { Game } from "@berryblue/shared";
+import { CardPreview } from "@/components/game/CardPreview";
+import { FavoriteButton } from "@/components/game/FavoriteButton";
+import { ThumbBlock } from "@/components/game/ThumbBlock";
+import { PlayIcon, ThumbIcon } from "@/components/layout/icons";
+import { t } from "@/i18n";
+
+export type GameCardData = Pick<
+  Game,
+  | "slug"
+  | "title"
+  | "categorySlug"
+  | "devices"
+  | "tags"
+  | "thumbnailUrl"
+  | "thumbFocusX"
+  | "previewUrl"
+> & {
+  description?: string | undefined;
+  playCount?: number | undefined;
+  likeCount?: number | undefined;
+};
+
+type GameCardProps = {
+  game: GameCardData;
+  priority?: boolean;
+  // How wide the card is on each screen. The browser uses it to download the right image size.
+  sizes?: string;
+  // 1, 2, 3...: a number badge for ranked lists such as the Top 10.
+  rank?: number;
+};
+
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+
+// Cards in the normal grid: 2 columns on phones (about 44% of the screen), 3 from 768px, 4 from 1280px.
+const CARD_SIZES =
+  "(min-width: 1280px) 26vw, (min-width: 1024px) 32vw, (min-width: 768px) 42vw, 60vw";
+
+// Ranks 1 to 3 get a hexagon medal with a ribbon (gold, silver, bronze).
+// Ranks 4 and up get no badge.
+type Medal = {
+  outerFrom: string;
+  outerTo: string;
+  innerFrom: string;
+  innerTo: string;
+  num: string;
+};
+
+const MEDALS: Record<number, Medal> = {
+  1: {
+    outerFrom: "#FFE08A",
+    outerTo: "#E39A14",
+    innerFrom: "#FFD04D",
+    innerTo: "#F2A71B",
+    num: "#8A4B00",
+  },
+  2: {
+    outerFrom: "#FAFBFC",
+    outerTo: "#A3ACB6",
+    innerFrom: "#E3E7EB",
+    innerTo: "#B9C0C8",
+    num: "#4A525B",
+  },
+  3: {
+    outerFrom: "#F6C4B6",
+    outerTo: "#C27565",
+    innerFrom: "#E9A594",
+    innerTo: "#CC8575",
+    num: "#8A3A30",
+  },
+};
+
+// The gradient ids must be unique on the whole page: the same rank can appear in two lists,
+// so the game slug is part of the id (slugs are only a-z, 0-9 and dashes).
+function RankMedal({ rank, medal, slug }: { rank: number; medal: Medal; slug: string }) {
+  const id = "rb-medal-" + rank + "-" + slug;
+  return (
+    <svg
+      viewBox="0 0 40 48"
+      className="h-9 w-[30px] drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={id + "-outer"} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={medal.outerFrom} />
+          <stop offset="1" stopColor={medal.outerTo} />
+        </linearGradient>
+        <linearGradient id={id + "-inner"} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={medal.innerFrom} />
+          <stop offset="1" stopColor={medal.innerTo} />
+        </linearGradient>
+        <linearGradient id={id + "-ribbon"} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#3DDBA0" />
+          <stop offset="1" stopColor="#12A57E" />
+        </linearGradient>
+      </defs>
+      {/* ribbon behind the medal */}
+      <polygon points="12,28 28,28 28,46 20,40.5 12,46" fill={"url(#" + id + "-ribbon)"} />
+      {/* outer hexagon */}
+      <polygon points="10,2 30,2 38,19 30,36 10,36 2,19" fill={"url(#" + id + "-outer)"} />
+      {/* inner hexagon */}
+      <polygon
+        points="12.5,6.5 27.5,6.5 33.5,19 27.5,31.5 12.5,31.5 6.5,19"
+        fill={"url(#" + id + "-inner)"}
+        stroke="rgba(255,255,255,0.35)"
+        strokeWidth="0.75"
+      />
+      <text
+        x="20"
+        y="26"
+        textAnchor="middle"
+        fontSize="19"
+        fontWeight="900"
+        fill={medal.num}
+        style={{ fontFamily: "inherit" }}
+      >
+        {rank}
+      </text>
+    </svg>
+  );
+}
+
+// The whole card is one link (the ::after on the title). Title and category sit on the art.
+// A mouse on desktop also sees the plays and the likes (.card-preview in globals.css),
+// and the preview video when the game has one (CardPreview).
+// The description, tags and devices are on the game page.
+export function GameCard({ game, priority = false, sizes = CARD_SIZES, rank }: GameCardProps) {
+  const hasStats = game.playCount !== undefined && game.likeCount !== undefined;
+  const medal = rank ? MEDALS[rank] : undefined;
+
+  return (
+    <article className="game-card relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-2xl bg-surface">
+      <Image
+        src={game.thumbnailUrl}
+        alt=""
+        fill
+        sizes={sizes}
+        quality={85}
+        priority={priority}
+        className="card-thumb object-cover"
+        style={{ objectPosition: `${game.thumbFocusX ?? 50}% 50%` }}
+      />
+      {game.previewUrl ? <CardPreview src={game.previewUrl} focusX={game.thumbFocusX} /> : null}
+      <ThumbBlock title={game.title} className="absolute inset-0 text-5xl" />
+      {rank ? (
+        medal ? (
+          <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 z-10">
+            <RankMedal rank={rank} medal={medal} slug={game.slug} />
+          </span>
+        ) : null
+      ) : null}
+      <FavoriteButton slug={game.slug} title={game.title} />
+      {hasStats ? (
+        <div
+          aria-hidden="true"
+          className="card-preview pointer-events-none absolute bottom-3 left-3 z-[2] md:bottom-4 md:left-4"
+        >
+          <p className="flex items-center gap-3 text-xs font-medium tabular-nums text-white">
+            <span className="flex items-center gap-1">
+              <PlayIcon size={12} />
+              {compact.format(game.playCount ?? 0)}
+            </span>
+            <span className="flex items-center gap-1">
+              <ThumbIcon size={12} />
+              {compact.format(game.likeCount ?? 0)}
+            </span>
+          </p>
+        </div>
+      ) : null}
+
+      <div className="z-[1] flex flex-col gap-1.5 bg-linear-to-t from-black/70 via-black/25 to-transparent p-3 pt-12 md:p-3.5 md:pt-12">
+        <div className="card-info flex flex-col gap-1.5">
+          <h3 className="line-clamp-2 text-sm font-medium leading-snug text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">
+            <Link
+              href={"/game/" + game.slug}
+              aria-label={t("card.playAria", { title: game.title })}
+              className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand"
+            >
+              {game.title}
+            </Link>
+          </h3>
+
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 truncate rounded-full bg-black/35 px-2.5 py-1 text-[11px] backdrop-blur-sm font-medium capitalize leading-none text-white">
+              {game.categorySlug}
+            </span>
+            {hasStats ? (
+              <span className="flex shrink-0 items-center gap-1 text-[10px] font-medium tabular-nums text-white sm:hidden">
+                <PlayIcon size={10} />
+                {compact.format(game.playCount ?? 0)}
+              </span>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function GameCardSkeleton() {
+  return <div aria-hidden="true" className="aspect-[4/5] animate-pulse rounded-2xl bg-border" />;
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\components\game\GamesFilterBar.tsx =====
+
+import { Check, X } from "lucide-react";
+import Link from "next/link";
+import type { Category } from "@berryblue/shared";
+import { FilterMenu } from "@/components/game/FilterMenu";
+import { t } from "@/i18n";
+import { cn } from "@/lib/cn";
+import { DEVICES, SORTS, gamesHref, type GamesFilters, type SortName } from "@/lib/games-query";
+import type { TagOption } from "@/lib/tags";
+
+type GamesFilterBarProps = {
+  sort: SortName;
+  filters: GamesFilters;
+  categories: Category[];
+  tags: TagOption[];
+};
+
+function Option({ href, active, label }: { href: string; active: boolean; label: string }) {
+  return (
+    <li>
+      <Link
+        href={href}
+        aria-current={active ? "true" : undefined}
+        className={cn(
+          "flex min-h-10 items-center justify-between gap-3 rounded-lg px-3 text-sm capitalize",
+          active ? "bg-primary text-primary-foreground" : "hover:bg-foreground/10",
+        )}
+      >
+        {label}
+        {active && <Check size={16} aria-hidden="true" />}
+      </Link>
+    </li>
+  );
+}
+
+// The sort dropdown. On phones it sits next to "Showing 1-12 of N" instead of in the filter row.
+export function SortMenu({
+  sort,
+  filters,
+  variant = "pill",
+}: {
+  sort: SortName;
+  filters: GamesFilters;
+  variant?: "pill" | "plain";
+}) {
+  return (
+    <FilterMenu label={t(`games.sort.${sort}`)} align="right" variant={variant}>
+      {SORTS.map((option) => (
+        <Option
+          key={option}
+          href={gamesHref({ ...filters, sort: option })}
+          active={option === sort}
+          label={t(`games.sort.${option}`)}
+        />
+      ))}
+    </FilterMenu>
+  );
+}
+
+// A new filter never keeps the old page number, so it starts again at page 1.
+export function GamesFilterBar({ sort, filters, categories, tags }: GamesFilterBarProps) {
+  const category = categories.find((c) => c.slug === filters.category);
+  const tagName = filters.tag?.replace(/-/g, " ");
+
+  const applied: { name: string; href: string }[] = [];
+  if (category) {
+    applied.push({
+      name: category.name,
+      href: gamesHref({ ...filters, sort, category: undefined }),
+    });
+  }
+  if (filters.device) {
+    applied.push({
+      name: t(`devices.${filters.device}`),
+      href: gamesHref({ ...filters, sort, device: undefined }),
+    });
+  }
+  if (tagName) {
+    applied.push({ name: tagName, href: gamesHref({ ...filters, sort, tag: undefined }) });
+  }
+
+  return (
+    <section aria-label={t("games.filters.label")} className="flex flex-col gap-3">
+      <div className="relative flex flex-wrap items-center gap-2">
+        {categories.length > 0 && (
+          <FilterMenu label={t("games.filters.category")}>
+            <Option
+              href={gamesHref({ ...filters, sort, category: undefined })}
+              active={!filters.category}
+              label={t("games.filters.all")}
+            />
+            {categories.map((c) => (
+              <Option
+                key={c.id}
+                href={gamesHref({ ...filters, sort, category: c.slug })}
+                active={filters.category === c.slug}
+                label={c.name}
+              />
+            ))}
+          </FilterMenu>
+        )}
+
+        <FilterMenu label={t("games.filters.device")}>
+          <Option
+            href={gamesHref({ ...filters, sort, device: undefined })}
+            active={!filters.device}
+            label={t("games.filters.anyDevice")}
+          />
+          {DEVICES.map((device) => (
+            <Option
+              key={device}
+              href={gamesHref({ ...filters, sort, device })}
+              active={filters.device === device}
+              label={t(`devices.${device}`)}
+            />
+          ))}
+        </FilterMenu>
+
+        {tags.length > 0 && (
+          <FilterMenu label={t("games.filters.tag")}>
+            {tags.map(({ tag }) => (
+              <Option
+                key={tag}
+                href={gamesHref({ ...filters, sort, tag: filters.tag === tag ? undefined : tag })}
+                active={filters.tag === tag}
+                label={tag.replace(/-/g, " ")}
+              />
+            ))}
+          </FilterMenu>
+        )}
+
+        <div className="max-sm:hidden sm:ml-auto">
+          <SortMenu sort={sort} filters={filters} />
+        </div>
+      </div>
+
+      {applied.length > 0 && (
+        <ul className="flex flex-wrap items-center gap-2">
+          {applied.map((item) => (
+            <li key={item.name}>
+              <Link
+                href={item.href}
+                aria-label={t("games.filters.remove", { name: item.name })}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-medium capitalize text-primary-foreground hover:bg-primary-hover"
+              >
+                {item.name}
+                <X size={14} aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+          <li>
+            <Link href={gamesHref({ sort })} className="px-2 text-sm text-brand hover:underline">
+              {t("games.filters.clear")}
+            </Link>
+          </li>
+        </ul>
+      )}
+    </section>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\components\game\Pagination.tsx =====
+
+import Link from "next/link";
+import { t } from "@/i18n";
+import { cn } from "@/lib/cn";
+import { gamesHref, type GamesFilters, type SortName } from "@/lib/games-query";
+
+type PaginationProps = {
+  sort: SortName;
+  filters: GamesFilters;
+  page: number;
+  pageCount: number;
+  // Optional: build the links yourself (default: /games?...).
+  hrefFor?: (page: number) => string;
+};
+
+// Pehla, aakhri, aur maujooda page ke aas paas ke pages; beech ka farq "gap" se dikhate hain.
+function pageItems(current: number, count: number): Array<number | "gap"> {
+  const wanted = new Set([1, count, current - 1, current, current + 1]);
+  const sorted = [...wanted].filter((p) => p >= 1 && p <= count).sort((a, b) => a - b);
+
+  const items: Array<number | "gap"> = [];
+  sorted.forEach((p, i) => {
+    if (i > 0 && p - sorted[i - 1] > 1) items.push("gap");
+    items.push(p);
+  });
+  return items;
+}
+
+const base =
+  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border px-3 text-sm";
+
+export function Pagination({
+  sort,
+  filters,
+  page,
+  pageCount,
+  hrefFor: customHref,
+}: PaginationProps) {
+  if (pageCount <= 1) return null;
+
+  const hrefFor = customHref ?? ((target: number) => gamesHref({ ...filters, sort, page: target }));
+
+  return (
+    <nav aria-label={t("games.pagination.label")} className="mt-8">
+      <ul className="flex flex-wrap items-center justify-center gap-2">
+        <li>
+          {page > 1 ? (
+            <Link href={hrefFor(page - 1)} rel="prev" className={cn(base, "bg-surface")}>
+              {t("games.pagination.previous")}
+            </Link>
+          ) : (
+            <span aria-disabled="true" className={cn(base, "text-muted opacity-50")}>
+              {t("games.pagination.previous")}
+            </span>
+          )}
+        </li>
+
+        {pageItems(page, pageCount).map((item, i) =>
+          item === "gap" ? (
+            <li key={"gap-" + i} aria-hidden="true" className="px-1 text-muted">
+              &hellip;
+            </li>
+          ) : (
+            <li key={item}>
+              <Link
+                href={hrefFor(item)}
+                aria-current={item === page ? "page" : undefined}
+                aria-label={t("games.pagination.page", { page: item })}
+                className={cn(
+                  base,
+                  item === page ? "bg-primary text-primary-foreground" : "bg-surface",
+                )}
+              >
+                {item}
+              </Link>
+            </li>
+          ),
+        )}
+
+        <li>
+          {page < pageCount ? (
+            <Link href={hrefFor(page + 1)} rel="next" className={cn(base, "bg-surface")}>
+              {t("games.pagination.next")}
+            </Link>
+          ) : (
+            <span aria-disabled="true" className={cn(base, "text-muted opacity-50")}>
+              {t("games.pagination.next")}
+            </span>
+          )}
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\components\game\SortTabs.tsx =====
+
+import Link from "next/link";
+import { t } from "@/i18n";
+import { cn } from "@/lib/cn";
+import { gamesHref, SORTS, type GamesFilters, type SortName } from "@/lib/games-query";
+
+export function SortTabs({ current, filters }: { current: SortName; filters: GamesFilters }) {
+  return (
+    <nav aria-label={t("games.sortBy")}>
+      <ul className="flex flex-wrap gap-2">
+        {SORTS.map((sort) => (
+          <li key={sort}>
+            <Link
+              href={gamesHref({ ...filters, sort })}
+              aria-current={sort === current ? "true" : undefined}
+              className={cn(
+                "inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm font-medium",
+                sort === current ? "bg-brand text-brand-foreground" : "bg-surface text-foreground",
+              )}
+            >
+              {t(`games.sort.${sort}`)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\components\layout\Header.tsx =====
+
+import { Shuffle } from "lucide-react";
+import Link from "next/link";
+import { HeaderSearch } from "@/components/layout/HeaderSearch";
+import { LowInternetToggle } from "@/components/layout/LowInternetToggle";
+import { Logo } from "@/components/layout/Logo";
+import { MenuButton } from "@/components/layout/MenuButton";
+import { SearchBox } from "@/components/layout/SearchBox";
+import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { Tip } from "@/components/layout/Tip";
+import { t } from "@/i18n";
+
+// Phone: menu button, logo, a search icon and the toggles on the first row; the search box opens under them.
+// Tablet: search box on a second row. Desktop (60px high): menu button and logo on the left; search and toggles on the right.
+export function Header() {
+  return (
+    <header className="sticky top-0 z-40 border-b border-border bg-background">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-2 md:gap-y-3 md:px-6 md:py-3 lg:h-[60px] lg:flex-nowrap lg:py-0">
+        <Tip label={t("nav.menu")} align="start" className="order-1">
+          <MenuButton label={t("nav.menu")} />
+        </Tip>
+        <Logo className="order-1 text-lg lg:text-xl" />
+
+        <HeaderSearch label={t("search.label")}>
+          <SearchBox />
+        </HeaderSearch>
+
+        <div className="order-2 flex items-center gap-1 md:ml-auto lg:order-3 lg:ml-0">
+          <Tip label="Low internet mode">
+            <LowInternetToggle />
+          </Tip>
+          {/* prefetch off: /random answers with a different game each time. */}
+          <Tip label="Random game">
+            <Link
+              href="/random"
+              prefetch={false}
+              rel="nofollow"
+              aria-label="Play a random game"
+              className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none"
+            >
+              <Shuffle size={18} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+          </Tip>
+          <Tip label="Switch theme" align="end">
+            <ThemeToggle />
+          </Tip>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\components\layout\HeaderSearch.tsx =====
+
+"use client";
+
+import { Search, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+// Phone (< 768px): a search icon button. Tapping it opens the search box on its own row; Esc or the X closes it.
+// Tablet and desktop: the search box is always shown and the icon button is hidden.
+// It renders two siblings (button + box) so the header's flex "order" classes place them.
+export function HeaderSearch({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    boxRef.current?.querySelector("input")?.focus();
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="order-2 ml-auto flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:transition-none md:hidden"
+      >
+        {open ? <X size={18} strokeWidth={1.75} aria-hidden="true" /> : <Search size={18} strokeWidth={1.75} aria-hidden="true" />}
+      </button>
+      <div
+        ref={boxRef}
+        className={
+          "order-3 w-full lg:order-2 lg:ml-auto lg:w-[260px] " + (open ? "" : "max-md:hidden")
+        }
+      >
+        {children}
+      </div>
+    </>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\components\layout\SearchBox.tsx =====
+
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { Icon } from "@/components/layout/icons";
+import { t } from "@/i18n";
+import { SEARCH_MAX_LENGTH, SEARCH_MIN_LENGTH, SUGGEST_MIN_LENGTH } from "@/lib/search-query";
+
+type Suggestion = { title: string; slug: string };
+
+function tidy(value: string) {
+  return value.trim().replace(/\s+/g, " ");
+}
+
+// The response is not trusted: keep only items that look right.
+function parseSuggestions(data: unknown): Suggestion[] {
+  if (typeof data !== "object" || data === null || !("suggestions" in data)) return [];
+  if (!Array.isArray(data.suggestions)) return [];
+
+  return data.suggestions.filter(
+    (item): item is Suggestion =>
+      typeof item === "object" &&
+      item !== null &&
+      typeof item.title === "string" &&
+      typeof item.slug === "string",
+  );
+}
+
+export function SearchBox() {
+  const router = useRouter();
+  const listId = useId();
+  const [value, setValue] = useState("");
+  const [items, setItems] = useState<Suggestion[]>([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+
+  const text = tidy(value);
+  const visible = open && text.length >= SUGGEST_MIN_LENGTH && items.length > 0;
+
+  // Wait 200 ms after the last key, and cancel the old request when a new letter is typed.
+  useEffect(() => {
+    if (text.length < SUGGEST_MIN_LENGTH) return;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/search/suggest?q=" + encodeURIComponent(text), {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("status " + response.status);
+        setItems(parseSuggestions(await response.json()));
+        setActive(-1);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        console.error("Search suggestions failed:", error);
+        setItems([]);
+      }
+    }, 200);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [text]);
+
+  function openGame(slug: string) {
+    setOpen(false);
+    setActive(-1);
+    setValue("");
+    setItems([]);
+    router.push("/game/" + slug);
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape") {
+      setOpen(false);
+      setActive(-1);
+      return;
+    }
+
+    if (event.key === "Enter") {
+      const chosen = visible ? items[active] : undefined;
+      if (chosen) {
+        event.preventDefault();
+        openGame(chosen.slug);
+      }
+      return;
+    }
+
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (items.length === 0) return;
+
+    event.preventDefault();
+    if (!visible) {
+      setOpen(true);
+      return;
+    }
+
+    const count = items.length;
+    setActive((current) =>
+      event.key === "ArrowDown" ? (current + 1) % count : current <= 0 ? count - 1 : current - 1,
+    );
+  }
+
+  return (
+    // A plain GET form: Enter still opens /search?q=... even without JavaScript.
+    <form
+      action="/search"
+      role="search"
+      noValidate
+      onSubmit={(event) => {
+        if (text.length < SEARCH_MIN_LENGTH) event.preventDefault();
+      }}
+      className="relative w-full min-w-0"
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+      >
+        <Icon name="search" size={18} />
+      </span>
+      <input
+        type="search"
+        name="q"
+        maxLength={SEARCH_MAX_LENGTH}
+        enterKeyHint="search"
+        autoComplete="off"
+        role="combobox"
+        aria-expanded={visible}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={visible && active >= 0 ? `${listId}-${active}` : undefined}
+        aria-label={t("search.label")}
+        placeholder={t("search.placeholder")}
+        value={value}
+        onChange={(event) => {
+          setValue(event.target.value);
+          setOpen(true);
+          setActive(-1);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={onKeyDown}
+        className="h-10 w-full rounded-lg border border-border bg-surface pl-11 pr-4 text-sm transition-colors placeholder:text-muted hover:bg-foreground/5 focus:border-primary focus:bg-foreground/5 focus:ring-1 focus:ring-primary focus-visible:outline-none md:h-11"
+      />
+
+      {visible ? (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label={t("search.suggestions")}
+          className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-border bg-surface py-1 shadow-lg"
+        >
+          {items.map((item, index) => (
+            <li
+              key={item.slug}
+              id={`${listId}-${index}`}
+              role="option"
+              aria-selected={index === active}
+              // mousedown would take focus away from the input and close the list before the click lands.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => openGame(item.slug)}
+              onMouseEnter={() => setActive(index)}
+              className={
+                "cursor-pointer truncate px-4 py-2 text-sm " +
+                (index === active ? "bg-background text-foreground" : "text-muted")
+              }
+            >
+              {item.title}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </form>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\lib\games.ts =====
+
+import { cacheLife, cacheTag } from "next/cache";
+import {
+  categorySchema,
+  gameSchema,
+  type Category,
+  type Game as BaseGame,
+} from "@berryblue/shared";
+import { PAGE_SIZE, type GamesFilters, type SortName } from "@/lib/games-query";
+import { createPublicClient } from "@/lib/supabase/public";
+
+export type ShelfName = SortName;
+
+// A game plus the counters the cards show on hover.
+export type Game = BaseGame & { playCount: number; likeCount: number; dislikeCount: number };
+
+const SORT_COLUMN = {
+  trending: "trending_score",
+  new: "created_at",
+  popular: "play_count",
+} as const;
+
+const GAME_COLUMNS =
+  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, preview_url, embed_url, tags, devices, provider, created_at, play_count, like_count, dislike_count, categories(slug)";
+
+// "!inner" means: only games whose category matches the filter.
+const GAME_COLUMNS_INNER =
+  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, preview_url, embed_url, tags, devices, provider, created_at, play_count, like_count, dislike_count, categories!inner(slug)";
+
+const SLUG_PATTERN = /^[a-z0-9-]+$/;
+
+// Abhi pagination nahi: ek category ya tag par itne games dikhte hain.
+export const LISTING_LIMIT = 48;
+
+// Database ki row (snake_case) ko Game (camelCase) mein badalta hai aur Zod se check karta hai.
+function parseRow(row: unknown) {
+  const base = parseBase(row);
+  if (!base.success) return base;
+
+  const r = row as Record<string, unknown>;
+  return {
+    success: true as const,
+    data: {
+      ...base.data,
+      playCount: Number(r.play_count) || 0,
+      likeCount: Number(r.like_count) || 0,
+      dislikeCount: Number(r.dislike_count) || 0,
+    },
+  };
+}
+
+function parseBase(row: unknown) {
+  const r = row as Record<string, unknown>;
+  const category = r.categories as { slug?: string } | null;
+
+  return gameSchema.safeParse({
+    id: r.id,
+    slug: r.slug,
+    title: r.title,
+    description: r.description,
+    metaTitle: r.meta_title,
+    metaDescription: r.meta_description,
+    thumbFocusX: r.thumb_focus_x,
+    thumbnailUrl: r.thumbnail_url,
+    previewUrl: r.preview_url,
+    embedUrl: r.embed_url,
+    categorySlug: category?.slug,
+    tags: r.tags,
+    devices: r.devices,
+    provider: r.provider,
+    createdAt: r.created_at,
+  });
+}
+
+function parseRows(rows: unknown[] | null): Game[] {
+  const games: Game[] = [];
+
+  for (const row of rows ?? []) {
+    const result = parseRow(row);
+    if (result.success) {
+      games.push(result.data);
+    } else {
+      console.error("Skipping invalid game row:", result.error.issues);
+    }
+  }
+
+  return games;
+}
+
+// Rule: "use cache" wale functions error par THROW karte hain (cache mein sirf kamyab jawab
+// jaate hain). Bahar ka wrapper error pakad kar pehle jaisa khali jawab lautata hai.
+
+// ---------- Shelves (homepage) ----------
+
+async function loadShelf(shelf: ShelfName, limit: number): Promise<Game[]> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+  cacheTag("games");
+
+  const supabase = createPublicClient();
+
+  const { data, error } = await supabase
+    .from("games")
+    .select(GAME_COLUMNS)
+    .eq("is_published", true)
+    .order(SORT_COLUMN[shelf], { ascending: false })
+    .order("id")
+    .limit(limit);
+
+  if (error) throw new Error(`getShelf(${shelf}) failed: ${error.message}`);
+
+  return parseRows(data);
+}
+
+export async function getShelf(shelf: ShelfName, limit = 8): Promise<Game[]> {
+  try {
+    return await loadShelf(shelf, limit);
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
+// ---------- All games (sort + filters + pagination) ----------
+
+export type GamesPage = {
+  games: Game[];
+  total: number;
+  page: number;
+  pageCount: number;
+};
+
+// Filters come in as plain strings (null = no filter) so the cache key stays simple.
+async function loadGamesPage(
+  sort: SortName,
+  page: number,
+  pageSize: number,
+  category: string | null,
+  device: string | null,
+  tag: string | null,
+): Promise<GamesPage> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+  cacheTag("games");
+
+  const supabase = createPublicClient();
+
+  // "!inner" is always used, so the count and the list agree on which games exist.
+  // The category filter itself is added only when one is chosen.
+  let countQuery = supabase
+    .from("games")
+    .select("id, categories!inner(slug)", { count: "exact", head: true })
+    .eq("is_published", true);
+
+  let listQuery = supabase.from("games").select(GAME_COLUMNS_INNER).eq("is_published", true);
+
+  if (category) {
+    countQuery = countQuery.eq("categories.slug", category);
+    listQuery = listQuery.eq("categories.slug", category);
+  }
+  if (device) {
+    countQuery = countQuery.contains("devices", [device]);
+    listQuery = listQuery.contains("devices", [device]);
+  }
+  if (tag) {
+    countQuery = countQuery.contains("tags", [tag]);
+    listQuery = listQuery.contains("tags", [tag]);
+  }
+
+  const { count, error: countError } = await countQuery;
+
+  if (countError || count === null) {
+    throw new Error(`getGamesPage count failed: ${countError?.message ?? "no count"}`);
+  }
+
+  const pageCount = Math.max(1, Math.ceil(count / pageSize));
+  if (page > pageCount) return { games: [], total: count, page, pageCount };
+
+  const from = (page - 1) * pageSize;
+
+  const { data, error } = await listQuery
+    .order(SORT_COLUMN[sort], { ascending: false })
+    .order("id")
+    .range(from, from + pageSize - 1);
+
+  if (error) throw new Error(`getGamesPage failed: ${error.message}`);
+
+  return { games: parseRows(data), total: count, page, pageCount };
+}
+
+// null = the database could not be reached.
+export async function getGamesPage(
+  sort: SortName,
+  page: number,
+  filters: GamesFilters = {},
+  pageSize = PAGE_SIZE,
+): Promise<GamesPage | null> {
+  try {
+    return await loadGamesPage(
+      sort,
+      page,
+      pageSize,
+      filters.category ?? null,
+      filters.device ?? null,
+      filters.tag ?? null,
+    );
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+// ---------- One game ----------
+
+async function loadGameBySlug(slug: string): Promise<Game | null> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+  cacheTag("games");
+
+  const supabase = createPublicClient();
+
+  const { data, error } = await supabase
+    .from("games")
+    .select(GAME_COLUMNS)
+    .eq("is_published", true)
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (error) throw new Error(`getGameBySlug(${slug}) failed: ${error.message}`);
+  if (!data) return null;
+
+  const result = parseRow(data);
+  if (!result.success) {
+    console.error(`Invalid game row for ${slug}:`, result.error.issues);
+    return null;
+  }
+
+  return result.data;
+}
+
+// null = nahi mila. Database error par throw hota hai (error page), 404 nahi.
+export async function getGameBySlug(slug: string): Promise<Game | null> {
+  if (!SLUG_PATTERN.test(slug)) return null;
+  return loadGameBySlug(slug);
+}
+
+// ---------- Related games ----------
+
+// Candidates: same category, plus games that share a tag.
+// Score: 2 for the same category, 1 for each shared tag. Ties go to the most played.
+async function loadRelatedGames(
+  categorySlug: string,
+  excludeSlug: string,
+  tags: string[],
+  limit: number,
+): Promise<Game[]> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+  cacheTag("games");
+
+  const supabase = createPublicClient();
+
+  const sameCategory = await supabase
+    .from("games")
+    .select(GAME_COLUMNS_INNER)
+    .eq("is_published", true)
+    .eq("categories.slug", categorySlug)
+    .neq("slug", excludeSlug)
+    .order("play_count", { ascending: false })
+    .order("id")
+    .limit(48);
+
+  if (sameCategory.error) {
+    throw new Error(`getRelatedGames category failed: ${sameCategory.error.message}`);
+  }
+
+  const candidates = parseRows(sameCategory.data);
+
+  if (tags.length > 0) {
+    const sharedTags = await supabase
+      .from("games")
+      .select(GAME_COLUMNS)
+      .eq("is_published", true)
+      .overlaps("tags", tags)
+      .neq("slug", excludeSlug)
+      .order("play_count", { ascending: false })
+      .order("id")
+      .limit(48);
+
+    if (sharedTags.error) {
+      throw new Error(`getRelatedGames tags failed: ${sharedTags.error.message}`);
+    }
+
+    candidates.push(...parseRows(sharedTags.data));
+  }
+
+  const unique = [...new Map(candidates.map((game) => [game.id, game])).values()];
+
+  const score = (game: Game) =>
+    (game.categorySlug === categorySlug ? 2 : 0) +
+    game.tags.filter((tag) => tags.includes(tag)).length;
+
+  // sort() is stable, so equal scores keep the play_count order.
+  return unique.sort((a, b) => score(b) - score(a)).slice(0, limit);
+}
+
+export async function getRelatedGames(game: Game, limit = 4): Promise<Game[]> {
+  try {
+    return await loadRelatedGames(game.categorySlug, game.slug, game.tags, limit);
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
+// ---------- Random game ----------
+
+async function loadPublishedSlugs(): Promise<string[]> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  cacheTag("games");
+
+  const supabase = createPublicClient();
+
+  // Supabase returns at most 1000 rows per request, so the list is read page by page.
+  const PAGE = 1000;
+  const slugs: string[] = [];
+
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("games")
+      .select("slug")
+      .eq("is_published", true)
+      .order("id")
+      .range(from, from + PAGE - 1);
+
+    if (error) throw new Error(`getPublishedSlugs failed: ${error.message}`);
+
+    const rows = (data ?? []) as { slug?: unknown }[];
+    for (const row of rows) {
+      const slug = String(row.slug ?? "");
+      if (SLUG_PATTERN.test(slug)) slugs.push(slug);
+    }
+    if (rows.length < PAGE) break;
+  }
+
+  return slugs;
+}
+
+async function getPublishedSlugs(): Promise<string[]> {
+  try {
+    return await loadPublishedSlugs();
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
+// A random published game, or null when there are none. excludeSlug: the game the visitor is on now.
+export async function getRandomSlug(excludeSlug?: string): Promise<string | null> {
+  const slugs = await getPublishedSlugs();
+  const pool = slugs.length > 1 ? slugs.filter((slug) => slug !== excludeSlug) : slugs;
+  if (pool.length === 0) return null;
+  return pool[Math.floor(Math.random() * pool.length)] ?? null;
+}
+
+// ---------- Categories ----------
+
+// Order of the category lists (sidebar, home, chips): Action first, ".io games" in the middle, the rest A to Z.
+// The database sorts by name, and a name that starts with a dot would land above Action.
+const FIRST_CATEGORY = "action";
+const CENTER_CATEGORY = "io";
+
+function sortCategories(list: Category[]): Category[] {
+  const first = list.find((category) => category.slug === FIRST_CATEGORY);
+  const center = list.find((category) => category.slug === CENTER_CATEGORY);
+  const rest = list
+    .filter((category) => category !== first && category !== center)
+    .sort((a, b) => a.name.localeCompare(b.name, "en"));
+  if (center) rest.splice(Math.floor(rest.length / 2), 0, center);
+  return first ? [first, ...rest] : rest;
+}
+
+async function loadCategories(): Promise<Category[]> {
+  "use cache";
+  // Short on purpose: a category added in the database must show in the sidebar and on the home page soon.
+  cacheLife({ stale: 30, revalidate: 300, expire: 3600 });
+  cacheTag("categories");
+
+  const supabase = createPublicClient();
+
+  const { data, error } = await supabase.from("categories").select("id, slug, name").order("name");
+
+  if (error) throw new Error(`getCategories failed: ${error.message}`);
+
+  const categories: Category[] = [];
+  for (const row of data ?? []) {
+    const result = categorySchema.safeParse(row);
+    if (result.success) {
+      categories.push(result.data);
+    } else {
+      console.error("Skipping invalid category row:", result.error.issues);
+    }
+  }
+
+  return sortCategories(categories);
+}
+
+export async function getCategories(): Promise<Category[]> {
+  try {
+    return await loadCategories();
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
+// A wrong slug never reaches the cache.
+export async function getCategoryBySlug(slug: string): Promise<Category | null> {
+  if (!SLUG_PATTERN.test(slug)) return null;
+  return loadCategoryBySlug(slug);
+}
+
+async function loadCategoryBySlug(slug: string): Promise<Category | null> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 3600, expire: 86400 });
+
+  const supabase = createPublicClient();
+
+  const { data, error } = await supabase
+    .from("categories")
+    .select("id, slug, name")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (error) throw new Error(`getCategoryBySlug(${slug}) failed: ${error.message}`);
+  if (!data) return null;
+
+  const result = categorySchema.safeParse(data);
+  return result.success ? result.data : null;
+}
+
+// ---------- Category and tag listings ----------
+
+async function loadCategoryGames(categorySlug: string, limit: number): Promise<Game[]> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+  cacheTag("games");
+
+  const supabase = createPublicClient();
+
+  const { data, error } = await supabase
+    .from("games")
+    .select(GAME_COLUMNS_INNER)
+    .eq("is_published", true)
+    .eq("categories.slug", categorySlug)
+    .order("play_count", { ascending: false })
+    .order("id")
+    .limit(limit);
+
+  if (error) throw new Error(`getCategoryGames(${categorySlug}) failed: ${error.message}`);
+
+  return parseRows(data);
+}
+
+export async function getCategoryGames(
+  categorySlug: string,
+  limit = LISTING_LIMIT,
+): Promise<Game[]> {
+  // Ghalat slug par cache entry bhi nahi banti.
+  if (!SLUG_PATTERN.test(categorySlug)) return [];
+
+  try {
+    return await loadCategoryGames(categorySlug, limit);
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
+async function loadTagGames(tag: string, limit: number): Promise<Game[]> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+  cacheTag("games");
+
+  const supabase = createPublicClient();
+
+  const { data, error } = await supabase
+    .from("games")
+    .select(GAME_COLUMNS)
+    .eq("is_published", true)
+    .contains("tags", [tag])
+    .order("play_count", { ascending: false })
+    .order("id")
+    .limit(limit);
+
+  if (error) throw new Error(`getTagGames(${tag}) failed: ${error.message}`);
+
+  return parseRows(data);
+}
+
+export async function getTagGames(tag: string, limit = LISTING_LIMIT): Promise<Game[]> {
+  if (!SLUG_PATTERN.test(tag)) return [];
+
+  try {
+    return await loadTagGames(tag, limit);
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
+// ---------- Search ----------
+
+// % _ and \ mean something special inside ilike, so they are escaped.
+function escapeLike(value: string) {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
+// Not cached on purpose: visitors can type anything, so the cache would never stop growing.
+// Call it inside Suspense. null = the database could not be reached.
+export async function searchGames(query: string, limit = LISTING_LIMIT): Promise<Game[] | null> {
+  const q = query.trim().toLowerCase();
+  if (q.length === 0) return [];
+
+  try {
+    const supabase = createPublicClient();
+
+    const byTitle = await supabase
+      .from("games")
+      .select(GAME_COLUMNS)
+      .eq("is_published", true)
+      .ilike("title", `%${escapeLike(q)}%`)
+      .order("play_count", { ascending: false })
+      .order("id")
+      .limit(limit);
+
+    if (byTitle.error) throw new Error(`searchGames title failed: ${byTitle.error.message}`);
+
+    const found = parseRows(byTitle.data);
+
+    // Tags are lowercase with dashes ("word-puzzle"), so "word puzzle" is tried as that tag.
+    const tag = q.replace(/\s+/g, "-");
+    if (SLUG_PATTERN.test(tag)) {
+      const byTag = await supabase
+        .from("games")
+        .select(GAME_COLUMNS)
+        .eq("is_published", true)
+        .contains("tags", [tag])
+        .order("play_count", { ascending: false })
+        .order("id")
+        .limit(limit);
+
+      if (byTag.error) throw new Error(`searchGames tag failed: ${byTag.error.message}`);
+      found.push(...parseRows(byTag.data));
+    }
+
+    const unique = [...new Map(found.map((game) => [game.id, game])).values()];
+
+    // 0 = title starts with the search, 1 = title contains it, 2 = tag match only.
+    // sort() is stable, so equal ranks keep the play_count order.
+    const rank = (game: Game) => {
+      const title = game.title.toLowerCase();
+      return title.startsWith(q) ? 0 : title.includes(q) ? 1 : 2;
+    };
+
+    return unique.sort((a, b) => rank(a) - rank(b)).slice(0, limit);
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+
+// ---------- Games by slug (favorites, recently played) ----------
+
+// Returns the games in the order of the slugs. Unknown or unpublished slugs are dropped.
+// Not cached: every visitor has a different list. null = the database could not be reached.
+export async function getGamesBySlugs(slugs: string[]): Promise<Game[] | null> {
+  const unique = [...new Set(slugs)].slice(0, 50);
+  if (unique.length === 0) return [];
+
+  try {
+    const { data, error } = await createPublicClient()
+      .from("games")
+      .select(GAME_COLUMNS)
+      .eq("is_published", true)
+      .in("slug", unique);
+
+    if (error) throw new Error(`getGamesBySlugs failed: ${error.message}`);
+
+    const bySlug = new Map(parseRows(data).map((game) => [game.slug, game]));
+    return unique.flatMap((slug) => {
+      const game = bySlug.get(slug);
+      return game ? [game] : [];
+    });
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\lib\games-query.ts =====
+
+import { deviceSchema, type Device } from "@berryblue/shared";
+import { z } from "zod";
+
+export const SORTS = ["trending", "new", "popular"] as const;
+export type SortName = (typeof SORTS)[number];
+
+export const DEVICES = deviceSchema.options;
+
+export const PAGE_SIZE = 12;
+
+export type GamesFilters = {
+  category?: string | undefined;
+  device?: Device | undefined;
+  tag?: string | undefined;
+};
+
+// The URL is not trusted: a wrong value becomes the default (or no filter).
+const slugParam = z
+  .string()
+  .regex(/^[a-z0-9-]+$/)
+  .max(60)
+  .optional()
+  .catch(undefined);
+
+const querySchema = z.object({
+  sort: z.enum(SORTS).catch("popular"),
+  page: z.coerce.number().int().min(1).catch(1),
+  category: slugParam,
+  tag: slugParam,
+  device: deviceSchema.optional().catch(undefined),
+});
+
+export function parseGamesQuery(params: Record<string, string | string[] | undefined>) {
+  return querySchema.parse({
+    sort: params.sort,
+    page: params.page,
+    category: params.category,
+    tag: params.tag,
+    device: params.device,
+  });
+}
+
+// Every link on /games is built here, so sort, filters and page always travel together.
+export function gamesHref(state: GamesFilters & { sort: SortName; page?: number }) {
+  const params = new URLSearchParams();
+  params.set("sort", state.sort);
+  if (state.category) params.set("category", state.category);
+  if (state.device) params.set("device", state.device);
+  if (state.tag) params.set("tag", state.tag);
+  if (state.page && state.page > 1) params.set("page", String(state.page));
+  return "/games?" + params.toString();
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\lib\home-sections.ts =====
+
+import {
+  Car,
+  Clock,
+  Compass,
+  Flame,
+  Puzzle,
+  Sparkles,
+  TrendingUp,
+  Users,
+  Volleyball,
+  type LucideIcon,
+} from "lucide-react";
+import { getCategoryGames, getShelf, getTagGames, type Game, type ShelfName } from "@/lib/games";
+import { HOME_TRENDING_LIMIT } from "@/lib/home";
+import { getHomeTrending } from "@/lib/home-trending";
+
+// Homepage sections. Add, remove or reorder them here (and in app/(public)/page.tsx).
+// Icons are lucide icons (no emojis).
+// "match" sections take games from these category slugs AND tag slugs. A slug that does not exist
+// on your site is just empty, and a section with no games at all is hidden.
+
+export type HomeSectionConfig = {
+  id: string;
+  title: string;
+  subtitle: string;
+  icon: LucideIcon;
+  // Colour of the icon only (the page background is never tinted). All sections use the same calm grey.
+  iconClass: string;
+  // 6 = 2 rows of 3 (6 in one row on very wide screens), 8 = 2 rows of 4. Phones get a scroll row.
+  count: 6 | 8;
+  // true: the section starts with a video banner (like "Featured games") and 4 cards.
+  banner?: boolean;
+  href: string;
+  source:
+    | { kind: "shelf"; shelf: ShelfName; fetch: number }
+    | { kind: "match"; categories: string[]; tags: string[] };
+};
+
+export const TRENDING_NOW: HomeSectionConfig = {
+  id: "trending",
+  title: "Trending now",
+  subtitle: "What everyone is playing right now",
+  icon: TrendingUp,
+  iconClass: "text-muted",
+  count: 8,
+  href: "/games?sort=trending",
+  // Same arguments as the slider and the featured block, so all three share one cached list.
+  source: { kind: "shelf", shelf: "trending", fetch: HOME_TRENDING_LIMIT },
+};
+
+export const NEW_GAMES: HomeSectionConfig = {
+  id: "new",
+  title: "New games",
+  subtitle: "Fresh arrivals, just added",
+  icon: Clock,
+  iconClass: "text-muted",
+  count: 8,
+  href: "/games?sort=new",
+  source: { kind: "shelf", shelf: "new", fetch: 8 },
+};
+
+export const BRAIN_GAMES: HomeSectionConfig = {
+  id: "brain",
+  title: "Puzzle & Brain games",
+  subtitle: "Puzzles and word games to keep you sharp",
+  icon: Puzzle,
+  iconClass: "text-muted",
+  count: 6,
+  href: "/category/puzzle",
+  source: {
+    kind: "match",
+    categories: ["puzzle"],
+    tags: ["puzzle", "brain", "logic", "word-puzzle", "memory"],
+  },
+};
+
+export const MULTIPLAYER_GAMES: HomeSectionConfig = {
+  id: "multiplayer",
+  title: "Multiplayer games",
+  subtitle: "Team up or take on your friends",
+  icon: Users,
+  iconClass: "text-muted",
+  count: 8,
+  href: "/category/multiplayer",
+  source: {
+    kind: "match",
+    categories: ["multiplayer"],
+    tags: ["multiplayer", "2-player", "io"],
+  },
+};
+
+export const RACING_GAMES: HomeSectionConfig = {
+  id: "racing",
+  title: "Racing games",
+  subtitle: "Start your engine",
+  icon: Car,
+  iconClass: "text-muted",
+  count: 6,
+  href: "/category/racing",
+  source: {
+    kind: "match",
+    categories: ["racing"],
+    tags: ["racing", "car", "driving"],
+  },
+};
+
+export const BEAUTY_GAMES: HomeSectionConfig = {
+  id: "beauty",
+  title: "Beauty games",
+  subtitle: "Dress up, makeup and fashion",
+  icon: Sparkles,
+  iconClass: "text-muted",
+  count: 8,
+  href: "/category/beauty",
+  source: {
+    kind: "match",
+    categories: ["beauty", "girls"],
+    tags: ["girls", "beauty", "dress-up", "makeup", "fashion"],
+  },
+};
+
+export const ADVENTURE_GAMES: HomeSectionConfig = {
+  id: "adventure",
+  title: "Adventure games",
+  subtitle: "Explore, survive and discover",
+  icon: Compass,
+  iconClass: "text-muted",
+  count: 8,
+  href: "/category/adventure",
+  source: {
+    kind: "match",
+    categories: ["adventure"],
+    tags: ["adventure", "explore", "survival"],
+  },
+};
+
+export const ACTION_GAMES: HomeSectionConfig = {
+  id: "action",
+  title: "Action games",
+  subtitle: "Fast, loud and full of moves",
+  icon: Flame,
+  iconClass: "text-muted",
+  count: 8,
+  href: "/category/action",
+  source: {
+    kind: "match",
+    categories: ["action"],
+    tags: ["action", "fighting", "combat", "stickman"],
+  },
+};
+
+export const SPORTS_GAMES: HomeSectionConfig = {
+  id: "sports",
+  title: "Sports games",
+  subtitle: "Score, strike and win",
+  icon: Volleyball,
+  iconClass: "text-muted",
+  count: 8,
+  href: "/category/sports",
+  source: {
+    kind: "match",
+    categories: ["sports"],
+    tags: ["sports", "football", "cricket"],
+  },
+};
+
+// The games of one section. Every call below is already cached in lib/games.ts.
+export async function getSectionGames(section: HomeSectionConfig): Promise<Game[]> {
+  const { source } = section;
+
+  if (source.kind === "shelf") {
+    // "Trending now" comes after the slider games and before the featured block, so nothing repeats.
+    if (section.id === "trending") return (await getHomeTrending()).trending;
+    const all = await getShelf(source.shelf, source.fetch);
+    return all.slice(0, section.count);
+  }
+
+  const lists = await Promise.all([
+    ...source.categories.map((slug) => getCategoryGames(slug, section.count)),
+    ...source.tags.map((slug) => getTagGames(slug, section.count)),
+  ]);
+
+  const seen = new Set<string>();
+  const games: Game[] = [];
+  for (const list of lists) {
+    for (const game of list) {
+      if (seen.has(game.id)) continue;
+      seen.add(game.id);
+      games.push(game);
+    }
+  }
+
+  return games.sort((a, b) => b.playCount - a.playCount).slice(0, section.count);
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\lib\tags.ts =====
+
+import { cacheLife } from "next/cache";
+import { createPublicClient } from "@/lib/supabase/public";
+
+export type TagOption = { tag: string; count: number };
+
+const SLUG_PATTERN = /^[a-z0-9-]+$/;
+
+async function loadTags(): Promise<TagOption[]> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 3600, expire: 86400 });
+
+  const { data, error } = await createPublicClient()
+    .from("games")
+    .select("tags")
+    .eq("is_published", true)
+    .limit(1000);
+
+  if (error) throw new Error(`getTags failed: ${error.message}`);
+
+  const counts = new Map<string, number>();
+  for (const row of data ?? []) {
+    const tags = (row as { tags: unknown }).tags;
+    if (!Array.isArray(tags)) continue;
+    for (const tag of tags) {
+      if (typeof tag === "string" && SLUG_PATTERN.test(tag)) {
+        counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      }
+    }
+  }
+
+  return [...counts]
+    .map(([tag, count]) => ({ tag, count }))
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+}
+
+export async function getTags(): Promise<TagOption[]> {
+  try {
+    return await loadTags();
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\worker\src\staging-store.ts =====
+
+import type { ImportStats, StagingStore } from "@berryblue/provider-core";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+const PAGE_SIZE = 1000; // Supabase ek baar mein itni hi rows deta hai
+const INSERT_CHUNK = 200;
+const SEEN_CHUNK = 500;
+
+// core ka StagingStore interface, asli Supabase database ke saath.
+export function createSupabaseStagingStore(supabase: SupabaseClient): StagingStore {
+  return {
+    async startBatch(provider) {
+      const { data, error } = await supabase
+        .from("import_batches")
+        .insert({ provider })
+        .select("id")
+        .single();
+
+      if (error) throw new Error(`startBatch failed: ${error.message}`);
+      return data.id as string;
+    },
+
+    async getKnownHashes(provider) {
+      const known = new Map<string, Set<string>>();
+
+      for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error } = await supabase
+          .from("staged_games")
+          .select("provider_game_id, content_hash")
+          .eq("provider", provider)
+          .order("id")
+          .range(from, from + PAGE_SIZE - 1);
+
+        if (error) throw new Error(`getKnownHashes failed: ${error.message}`);
+
+        for (const row of data) {
+          const hashes = known.get(row.provider_game_id) ?? new Set<string>();
+          hashes.add(row.content_hash);
+          known.set(row.provider_game_id, hashes);
+        }
+
+        if (data.length < PAGE_SIZE) break;
+      }
+
+      return known;
+    },
+
+    async getCategoryMappings(provider) {
+      const { data, error } = await supabase
+        .from("category_mappings")
+        .select("provider_category, category_id")
+        .eq("provider", provider);
+
+      if (error) throw new Error(`getCategoryMappings failed: ${error.message}`);
+
+      return new Map<string, string>(
+        data.map((row): [string, string] => [row.provider_category, row.category_id]),
+      );
+    },
+
+    async insertStaged(batchId, rows) {
+      for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
+        const chunk = rows.slice(i, i + INSERT_CHUNK).map((row) => ({
+          batch_id: batchId,
+          provider: row.provider,
+          provider_game_id: row.providerGameId,
+          raw: row.raw,
+          slug: row.slug ?? null,
+          title: row.title ?? null,
+          description: row.description ?? null,
+          thumbnail_url: row.thumbnailUrl ?? null,
+          embed_url: row.embedUrl ?? null,
+          provider_category: row.providerCategory ?? null,
+          category_id: row.categoryId ?? null,
+          tags: row.tags,
+          devices: row.devices,
+          content_hash: row.contentHash,
+          status: row.status,
+          validation_errors: row.validationErrors,
+        }));
+
+        // Wohi (provider, id, hash) pehle se ho to khamoshi se chhod do.
+        const { error } = await supabase.from("staged_games").upsert(chunk, {
+          onConflict: "provider,provider_game_id,content_hash",
+          ignoreDuplicates: true,
+        });
+
+        if (error) throw new Error(`insertStaged failed: ${error.message}`);
+      }
+    },
+
+    async markSeen(provider, providerGameIds) {
+      for (let i = 0; i < providerGameIds.length; i += SEEN_CHUNK) {
+        const { error } = await supabase.rpc("mark_feed_seen", {
+          p_provider: provider,
+          p_ids: providerGameIds.slice(i, i + SEEN_CHUNK),
+        });
+
+        if (error) throw new Error(`markSeen failed: ${error.message}`);
+      }
+    },
+
+    async finishBatch(batchId, stats: ImportStats) {
+      const { error } = await supabase
+        .from("import_batches")
+        .update({
+          status: "completed",
+          finished_at: new Date().toISOString(),
+          total_count: stats.total,
+          new_count: stats.newCount,
+          changed_count: stats.changedCount,
+          unchanged_count: stats.unchangedCount,
+          invalid_count: stats.invalidCount,
+        })
+        .eq("id", batchId);
+
+      if (error) throw new Error(`finishBatch failed: ${error.message}`);
+    },
+
+    async failBatch(batchId, message) {
+      const { error } = await supabase
+        .from("import_batches")
+        .update({ status: "failed", finished_at: new Date().toISOString(), error: message })
+        .eq("id", batchId);
+
+      // Yahan throw nahi: asli error pehle hi upar jaa raha hai, usay chhupana nahi.
+      if (error) console.error(`failBatch failed: ${error.message}`);
+    },
+  };
+}

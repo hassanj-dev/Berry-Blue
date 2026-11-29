@@ -23,6 +23,7 @@ export const gameSchema = z.object({
   metaDescription: z.string().nullish(),
   thumbFocusX: z.number().int().min(0).max(100).nullish(),
   thumbnailUrl: urlOrPathSchema,
+  previewUrl: urlOrPathSchema.nullish(),
   embedUrl: urlOrPathSchema,
   categorySlug: z.string().min(1),
   tags: z.array(z.string()).default([]),

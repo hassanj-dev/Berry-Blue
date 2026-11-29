@@ -1,0 +1,560 @@
+
+===== apps\web\app\sitemap.ts =====
+
+import type { MetadataRoute } from "next";
+import { getPosts } from "@/lib/blog";
+import { getGuides } from "@/lib/content";
+import { getGamesPage } from "@/lib/games";
+import { siteConfig } from "@/lib/site";
+
+const staticPaths = [
+  "",
+  "/games",
+  "/guides",
+  "/blog",
+  "/faqs",
+  "/about",
+  "/contact",
+  "/privacy-policy",
+  "/terms-of-service",
+];
+
+// Every list is read on its own: if one fails, the rest of the sitemap is still returned.
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const base = siteConfig.url;
+  const [posts, guides, games] = await Promise.all([
+    getPosts().catch(() => []),
+    getGuides().catch(() => []),
+    getGamesPage("new", 1, {}, 1000).catch(() => null),
+  ]);
+
+  return [
+    ...staticPaths.map((path) => ({ url: `${base}${path}` })),
+    ...posts.map((post) => ({
+      url: `${base}/blog/${post.slug}`,
+      lastModified: new Date(post.published_at),
+    })),
+    ...guides.map((guide) => ({ url: `${base}/guides/${guide.slug}` })),
+    ...(games?.games ?? []).map((game) => ({ url: `${base}/game/${game.slug}` })),
+  ];
+}
+
+===== apps\web\app\robots.ts =====
+
+import type { MetadataRoute } from "next";
+import { siteConfig } from "@/lib/site";
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/design-system", "/random"] },
+    sitemap: `${siteConfig.url}/sitemap.xml`,
+  };
+}
+
+===== apps\web\components\layout\Sidebar.tsx =====
+
+import { Shapes } from "lucide-react";
+import { Suspense } from "react";
+import { categoryIcons } from "@/components/layout/category-icons";
+import { Icon } from "@/components/layout/icons";
+import { Logo } from "@/components/layout/Logo";
+import { NavLink } from "@/components/layout/NavLink";
+import { SidebarShell, SidebarSpacer } from "@/components/layout/SidebarShell";
+import { t } from "@/i18n";
+import { getCategories } from "@/lib/games";
+import { sidebarNav } from "@/lib/nav";
+
+// The icon stays in the same place whether the sidebar is a narrow rail or open (72px rail: 12px + 14px + 20px icon).
+// NavLink sets aria-current="page" on the active item. Blue is used for the active item only, icons stay grey.
+// Every icon in the sidebar is 20px with a 1.75 stroke.
+const itemClass =
+  "flex h-11 shrink-0 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted transition-colors hover:bg-foreground/10 hover:text-foreground aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground lg:h-10 lg:gap-4 lg:px-3.5";
+
+// In the rail the text is kept for screen readers only.
+const labelClass = "truncate lg:group-data-[expanded=false]/sb:sr-only";
+
+const groupTitleClass =
+  "mb-2 px-3.5 text-[11px] font-semibold uppercase tracking-wider text-muted lg:group-data-[expanded=false]/sb:hidden";
+
+function IconBox({ children }: { children: React.ReactNode }) {
+  return <span className="grid size-5 shrink-0 place-items-center">{children}</span>;
+}
+
+async function SidebarCategories() {
+  const categories = await getCategories();
+  if (categories.length === 0) return null;
+
+  return (
+    <nav aria-labelledby="sidebar-categories" className="border-t border-border pt-3">
+      <h2 id="sidebar-categories" className={groupTitleClass}>
+        {t("nav.categories")}
+      </h2>
+      <Suspense fallback={null}>
+        <ul className="grid grid-cols-2 gap-1 lg:grid-cols-1">
+          {categories.map((category) => {
+            const CategoryIcon = categoryIcons[category.slug] ?? Shapes;
+            return (
+              <li key={category.id}>
+                <NavLink
+                  href={"/category/" + category.slug}
+                  className={itemClass}
+                  title={category.name}
+                >
+                  <IconBox>
+                    <CategoryIcon size={20} strokeWidth={1.75} aria-hidden="true" />
+                  </IconBox>
+                  <span className={labelClass}>{category.name}</span>
+                </NavLink>
+              </li>
+            );
+          })}
+        </ul>
+      </Suspense>
+    </nav>
+  );
+}
+
+export function Sidebar() {
+  return (
+    <>
+      {/* Keeps the page clear of the 72px rail. The open panel floats over the page instead of pushing it. */}
+      <SidebarSpacer />
+
+      <SidebarShell label={t("nav.menu")} closeLabel={t("nav.closeMenu")} header={<Logo className="h-8" />}>
+        <nav aria-label={t("nav.main")}>
+          <Suspense fallback={null}>
+            <ul className="flex flex-col gap-1">
+              {sidebarNav.map((item) => (
+                <li key={item.href}>
+                  <NavLink href={item.href} className={itemClass} title={t(item.labelKey)}>
+                    <IconBox>
+                      <Icon name={item.icon} strokeWidth={1.75} />
+                    </IconBox>
+                    <span className={labelClass}>{t(item.labelKey)}</span>
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </Suspense>
+        </nav>
+
+        <Suspense fallback={null}>
+          <SidebarCategories />
+        </Suspense>
+
+      </SidebarShell>
+    </>
+  );
+}
+
+===== apps\web\components\layout\Footer.tsx =====
+
+import Link from "next/link";
+import { FaDiscord, FaInstagram, FaLinkedinIn, FaTiktok, FaYoutube } from "react-icons/fa6";
+import { t } from "@/i18n";
+import { Logo } from "@/components/layout/Logo";
+import { siteConfig } from "@/lib/site";
+import { socialLinks } from "@/lib/social";
+
+// An empty href means the page does not exist yet: the name is shown without a link.
+const columns = [
+  {
+    title: "footer.playTitle",
+    items: [
+      { label: "footer.allGames", href: "/games" },
+      { label: "footer.trendingGames", href: "/games?sort=trending" },
+      { label: "footer.newGames", href: "/games?sort=new" },
+      { label: "footer.myFavorites", href: "/favorites" },
+    ],
+  },
+  {
+    title: "footer.resources",
+    items: [
+      { label: "footer.faqs", href: "/faqs" },
+      { label: "footer.gameGuides", href: "/guides" },
+      { label: "footer.blog", href: "/blog" },
+      { label: "footer.shop", href: "" },
+    ],
+  },
+  {
+    title: "footer.company",
+    items: [
+      { label: "footer.aboutUs", href: "/about" },
+      { label: "footer.contactUs", href: "/contact" },
+    ],
+  },
+  {
+    title: "footer.legal",
+    items: [
+      { label: "footer.privacyPolicy", href: "/privacy-policy" },
+      { label: "footer.termsOfService", href: "/terms-of-service" },
+    ],
+  },
+] as const;
+
+// Profile addresses are in lib/social.ts. A network with no address there is not shown.
+const social = [
+  { name: "LinkedIn", Glyph: FaLinkedinIn, url: socialLinks.linkedin },
+  { name: "Instagram", Glyph: FaInstagram, url: socialLinks.instagram },
+  { name: "TikTok", Glyph: FaTiktok, url: socialLinks.tiktok },
+  { name: "Discord", Glyph: FaDiscord, url: socialLinks.discord },
+  { name: "YouTube", Glyph: FaYoutube, url: socialLinks.youtube },
+].filter((item) => item.url !== "");
+
+const iconClass =
+  "flex size-10 items-center justify-center rounded-lg bg-foreground/10 transition hover:-translate-y-0.5 hover:bg-primary hover:text-white";
+
+export function Footer() {
+  return (
+    <footer className="mt-4 overflow-hidden border-t border-border [container-type:inline-size]">
+      <div className="mx-auto grid max-w-[1400px] grid-cols-2 gap-x-6 gap-y-10 px-4 pt-14 text-sm md:grid-cols-4 md:px-8 xl:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
+        <div className="col-span-2 md:col-span-4 xl:col-span-1">
+          <Logo className="text-xl" />
+          <p className="mt-3 max-w-xs text-muted">{t("footer.tagline")}</p>
+          <ul aria-label={t("footer.social")} className="mt-5 flex flex-wrap gap-2">
+            {social.map(({ name, Glyph, url }) => (
+              <li key={name}>
+                {url ? (
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={name}
+                    title={name}
+                    className={iconClass}
+                  >
+                    <Glyph size={18} aria-hidden="true" />
+                  </a>
+                ) : (
+                  <span
+                    role="img"
+                    aria-label={name + ", " + t("footer.comingSoon")}
+                    title={name + ", " + t("footer.comingSoon")}
+                    className={iconClass + " text-muted"}
+                  >
+                    <Glyph size={18} aria-hidden="true" />
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {columns.map((column) => (
+          <nav key={column.title} aria-label={t(column.title)}>
+            <p className="mb-4 font-semibold">{t(column.title)}</p>
+            <ul className="flex flex-col gap-3">
+              {column.items.map((item) => (
+                <li key={item.label}>
+                  {item.href ? (
+                    <Link
+                      href={item.href}
+                      className="text-[#858B9A] transition-colors hover:text-white [html[data-theme=light]_&]:text-muted [html[data-theme=light]_&]:hover:text-foreground"
+                    >
+                      {t(item.label)}
+                    </Link>
+                  ) : (
+                    <span
+                      className="cursor-default text-[#858B9A] transition-colors hover:text-white [html[data-theme=light]_&]:text-muted [html[data-theme=light]_&]:hover:text-foreground"
+                      title={t("footer.comingSoon")}
+                    >
+                      {t(item.label)}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+
+      <p className="mt-12 px-4 pb-7 text-center text-[11px] text-muted">
+        {t("footer.copyright", { name: siteConfig.name })}
+      </p>
+    </footer>
+  );
+}
+
+===== apps\web\components\game\FilterMenu.tsx =====
+
+"use client";
+
+import { ArrowUpDown, ChevronDown } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+
+// A dropdown built on <details>. It closes on a choice, an outside click or Esc.
+// On phones the panel opens right under the row of filters, as wide as the row.
+export function FilterMenu({
+  label,
+  align = "left",
+  variant = "pill",
+  children,
+}: {
+  label: string;
+  align?: "left" | "right";
+  variant?: "pill" | "plain";
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const plain = variant === "plain";
+
+  useEffect(() => {
+    function onPointerDown(event: PointerEvent) {
+      if (!ref.current?.contains(event.target as Node)) ref.current?.removeAttribute("open");
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape" || !ref.current?.open) return;
+      ref.current.open = false;
+      ref.current.querySelector("summary")?.focus();
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  return (
+    <details ref={ref} className="group sm:relative">
+      <summary
+        className={
+          plain
+            ? "flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-lg pl-1 text-sm font-medium text-foreground/80 transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden"
+            : "flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg bg-foreground/10 px-4 text-sm font-medium capitalize max-sm:gap-1 max-sm:px-3 max-sm:text-xs hover:bg-foreground/20 [&::-webkit-details-marker]:hidden"
+        }
+      >
+        {plain ? <ArrowUpDown size={16} strokeWidth={1.5} aria-hidden="true" /> : null}
+        {label}
+        <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" />
+      </summary>
+      <div
+        onClick={(event) => {
+          if ((event.target as HTMLElement).closest("a")) ref.current?.removeAttribute("open");
+        }}
+        className={
+          "absolute top-full z-50 mt-2 max-h-[50dvh] overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-xl max-sm:inset-x-0 sm:w-64 " +
+          (align === "right" ? "sm:right-0" : "sm:left-0")
+        }
+      >
+        <ul className="flex flex-col gap-0.5">{children}</ul>
+      </div>
+    </details>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\app\robots.ts =====
+
+import type { MetadataRoute } from "next";
+import { siteConfig } from "@/lib/site";
+
+export default function robots(): MetadataRoute.Robots {
+  return {
+    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/design-system", "/random"] },
+    sitemap: `${siteConfig.url}/sitemap.xml`,
+  };
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\app\sitemap.ts =====
+
+import type { MetadataRoute } from "next";
+import { getPosts } from "@/lib/blog";
+import { getGuides } from "@/lib/content";
+import { getGamesPage } from "@/lib/games";
+import { siteConfig } from "@/lib/site";
+
+const staticPaths = [
+  "",
+  "/games",
+  "/guides",
+  "/blog",
+  "/faqs",
+  "/about",
+  "/contact",
+  "/privacy-policy",
+  "/terms-of-service",
+];
+
+// Every list is read on its own: if one fails, the rest of the sitemap is still returned.
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const base = siteConfig.url;
+  const [posts, guides, games] = await Promise.all([
+    getPosts().catch(() => []),
+    getGuides().catch(() => []),
+    getGamesPage("new", 1, {}, 1000).catch(() => null),
+  ]);
+
+  return [
+    ...staticPaths.map((path) => ({ url: `${base}${path}` })),
+    ...posts.map((post) => ({
+      url: `${base}/blog/${post.slug}`,
+      lastModified: new Date(post.published_at),
+    })),
+    ...guides.map((guide) => ({ url: `${base}/guides/${guide.slug}` })),
+    ...(games?.games ?? []).map((game) => ({ url: `${base}/game/${game.slug}` })),
+  ];
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\components\home\HomeFooterActions.tsx =====
+
+"use client";
+
+import { ArrowUp, Shuffle } from "lucide-react";
+import Link from "next/link";
+
+// The two buttons at the end of the home page, just above the footer.
+// /random picks a published game and redirects to it (prefetch off: it answers differently each time).
+export function HomeFooterActions() {
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-2.5 py-1 md:gap-4 md:py-6">
+      <Link
+        href="/random"
+        prefetch={false}
+        rel="nofollow"
+        className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong/60 px-4 text-[13px] md:h-11 md:gap-2 md:px-6 md:text-sm font-[600] transition-colors hover:border-brand hover:text-brand"
+      >
+        <Shuffle size={16} aria-hidden="true" />
+        Random game
+      </Link>
+      <button
+        type="button"
+        onClick={() => {
+          const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+        }}
+        className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] md:h-11 md:gap-2 md:px-6 md:text-sm font-[600] text-primary-foreground transition-colors hover:bg-primary-hover"
+      >
+        <ArrowUp size={16} aria-hidden="true" />
+        Back to top
+      </button>
+    </div>
+  );
+}
+
+===== C:\Users\786\Documents\Gaming Portal\Portal\apps\web\components\layout\Footer.tsx =====
+
+import Link from "next/link";
+import { FaDiscord, FaInstagram, FaLinkedinIn, FaTiktok, FaYoutube } from "react-icons/fa6";
+import { t } from "@/i18n";
+import { Logo } from "@/components/layout/Logo";
+import { siteConfig } from "@/lib/site";
+import { socialLinks } from "@/lib/social";
+
+// An empty href means the page does not exist yet: the name is shown without a link.
+const columns = [
+  {
+    title: "footer.playTitle",
+    items: [
+      { label: "footer.allGames", href: "/games" },
+      { label: "footer.trendingGames", href: "/games?sort=trending" },
+      { label: "footer.newGames", href: "/games?sort=new" },
+      { label: "footer.myFavorites", href: "/favorites" },
+    ],
+  },
+  {
+    title: "footer.resources",
+    items: [
+      { label: "footer.faqs", href: "/faqs" },
+      { label: "footer.gameGuides", href: "/guides" },
+      { label: "footer.blog", href: "/blog" },
+      { label: "footer.shop", href: "" },
+    ],
+  },
+  {
+    title: "footer.company",
+    items: [
+      { label: "footer.aboutUs", href: "/about" },
+      { label: "footer.contactUs", href: "/contact" },
+    ],
+  },
+  {
+    title: "footer.legal",
+    items: [
+      { label: "footer.privacyPolicy", href: "/privacy-policy" },
+      { label: "footer.termsOfService", href: "/terms-of-service" },
+    ],
+  },
+] as const;
+
+// Profile addresses are in lib/social.ts. A network with no address there is not shown.
+const social = [
+  { name: "LinkedIn", Glyph: FaLinkedinIn, url: socialLinks.linkedin },
+  { name: "Instagram", Glyph: FaInstagram, url: socialLinks.instagram },
+  { name: "TikTok", Glyph: FaTiktok, url: socialLinks.tiktok },
+  { name: "Discord", Glyph: FaDiscord, url: socialLinks.discord },
+  { name: "YouTube", Glyph: FaYoutube, url: socialLinks.youtube },
+].filter((item) => item.url !== "");
+
+const iconClass =
+  "flex size-10 items-center justify-center rounded-lg bg-foreground/10 transition hover:-translate-y-0.5 hover:bg-primary hover:text-white";
+
+export function Footer() {
+  return (
+    <footer className="mt-4 overflow-hidden border-t border-border [container-type:inline-size]">
+      <div className="mx-auto grid max-w-[1400px] grid-cols-2 gap-x-6 gap-y-10 px-4 pt-14 text-sm md:grid-cols-4 md:px-8 xl:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
+        <div className="col-span-2 md:col-span-4 xl:col-span-1">
+          <Logo className="text-xl" />
+          <p className="mt-3 max-w-xs text-muted">{t("footer.tagline")}</p>
+          <ul aria-label={t("footer.social")} className="mt-5 flex flex-wrap gap-2">
+            {social.map(({ name, Glyph, url }) => (
+              <li key={name}>
+                {url ? (
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={name}
+                    title={name}
+                    className={iconClass}
+                  >
+                    <Glyph size={18} aria-hidden="true" />
+                  </a>
+                ) : (
+                  <span
+                    role="img"
+                    aria-label={name + ", " + t("footer.comingSoon")}
+                    title={name + ", " + t("footer.comingSoon")}
+                    className={iconClass + " text-muted"}
+                  >
+                    <Glyph size={18} aria-hidden="true" />
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {columns.map((column) => (
+          <nav key={column.title} aria-label={t(column.title)}>
+            <p className="mb-4 font-semibold">{t(column.title)}</p>
+            <ul className="flex flex-col gap-3">
+              {column.items.map((item) => (
+                <li key={item.label}>
+                  {item.href ? (
+                    <Link
+                      href={item.href}
+                      className="text-[#858B9A] transition-colors hover:text-white [html[data-theme=light]_&]:text-muted [html[data-theme=light]_&]:hover:text-foreground"
+                    >
+                      {t(item.label)}
+                    </Link>
+                  ) : (
+                    <span
+                      className="cursor-default text-[#858B9A] transition-colors hover:text-white [html[data-theme=light]_&]:text-muted [html[data-theme=light]_&]:hover:text-foreground"
+                      title={t("footer.comingSoon")}
+                    >
+                      {t(item.label)}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+
+      <p className="mt-12 px-4 pb-7 text-center text-[11px] text-muted">
+        {t("footer.copyright", { name: siteConfig.name })}
+      </p>
+    </footer>
+  );
+}

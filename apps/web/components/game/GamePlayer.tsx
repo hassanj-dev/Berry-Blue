@@ -135,7 +135,7 @@ export function GamePlayer({
               <button
                 type="button"
                 onClick={handlePlay}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-8 py-4 text-lg font-medium text-primary-foreground shadow-lg shadow-primary/30 ring-1 ring-white/10 transition-[transform,background-color,box-shadow] duration-150 hover:bg-primary-hover hover:shadow-primary/40 active:scale-[0.97] max-sm:px-5 max-sm:py-2.5 max-sm:text-[15px] motion-reduce:transition-none motion-reduce:active:scale-100"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-primary px-7 py-3 text-base font-medium text-primary-foreground shadow-md transition-[transform,background-color] duration-150 hover:bg-primary-hover active:scale-[0.97] max-sm:px-5 max-sm:py-2.5 max-sm:text-[15px] motion-reduce:transition-none motion-reduce:active:scale-100"
               >
                 <Play size={20} strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
                 {t("game.playNow")}

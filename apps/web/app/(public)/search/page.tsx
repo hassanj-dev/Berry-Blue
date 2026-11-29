@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { GameCard, GameCardSkeleton } from "@/components/game/GameCard";
 import { t } from "@/i18n";
 import { searchGames } from "@/lib/games";
 import { parseSearchQuery } from "@/lib/search-query";
+import { findTagCategories } from "@/lib/tag-categories";
 
 // Search result pages should not show up in Google.
 export const metadata: Metadata = {
@@ -31,13 +33,29 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
 
   if (!query) return <p className="text-muted">{t("search.tooShort")}</p>;
 
-  const games = await searchGames(query);
+  const [games, categories] = await Promise.all([searchGames(query), findTagCategories(query)]);
 
   if (!games) return <p className="text-muted">{t("search.error")}</p>;
   if (games.length === 0) return <p className="text-muted">{t("search.empty", { query })}</p>;
 
   return (
     <>
+      {categories.length > 0 && (
+        <section aria-label="Matching categories" className="mb-4">
+          <ul className="flex flex-wrap gap-2">
+            {categories.map((category) => (
+              <li key={category.slug}>
+                <Link
+                  href={"/tag/" + category.slug}
+                  className="inline-block rounded-full bg-brand/15 px-3 py-1.5 text-sm font-medium text-brand hover:bg-brand/25"
+                >
+                  {category.name} &rarr;
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <p className="text-sm text-muted" aria-live="polite">
         {t("search.results", { count: games.length, query })}
       </p>

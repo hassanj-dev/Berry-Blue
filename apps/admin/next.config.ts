@@ -2,8 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   experimental: {
-    // Banner and thumbnail uploads are sent to a Server Action. The default limit is 1 MB.
-    serverActions: { bodySizeLimit: "6mb" },
+    // Banner, thumbnail and preview video uploads are sent to a Server Action. The default limit is 1 MB.
+    // Image (5 MB) + video (12 MB) can be sent together.
+    serverActions: { bodySizeLimit: "20mb" },
   },
   async headers() {
     return [

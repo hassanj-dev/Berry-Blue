@@ -542,7 +542,7 @@ export async function searchGames(query: string, limit = LISTING_LIMIT): Promise
     // "animal games" finds the tag "animal": the typed words and the matching tag categories are tried.
     const tagMatches = await findTagCategories(q);
     const tags = [...new Set([...searchTagCandidates(q), ...tagMatches.map((c) => c.slug)])];
-    if (SLUG_PATTERN.test(tag)) {
+    if (tags.length > 0) {
       const byTag = await supabase
         .from("games")
         .select(GAME_COLUMNS)

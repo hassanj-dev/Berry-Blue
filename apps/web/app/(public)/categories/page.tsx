@@ -1,82 +1,109 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { CategoryGrid, type CategoryTile } from "@/components/game/CategoryGrid";
+import { CategoryGrid } from "@/components/game/CategoryGrid";
+import { Pagination } from "@/components/game/Pagination";
 import { JsonLd } from "@/components/site/JsonLd";
-import { getCategories } from "@/lib/games";
+import { getCategoryTiles } from "@/lib/category-tiles";
 import { siteConfig } from "@/lib/site";
-import { getAllTagCategories } from "@/lib/tag-categories";
 
-export const metadata: Metadata = {
-  title: { absolute: `All Game Categories - Free Online Games | ${siteConfig.name}` },
-  description: `Browse every game category on ${siteConfig.name}: action, racing, puzzle, 3D, 2 player, animal, cooking and more. All free to play online, no download.`,
-  alternates: { canonical: "/categories" },
-};
+const PAGE_SIZE = 24;
+const MOBILE_PAGE_SIZE = 12;
 
-const withGames = (name: string) => (/games?$/i.test(name) ? name : name + " games");
-const sortKey = (name: string) => name.replace(/^[^a-z0-9]+/i, "").toLowerCase();
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-export default function CategoriesPage() {
+function pageOf(params: Record<string, string | string[] | undefined>) {
+  const raw = Array.isArray(params.page) ? params.page[0] : params.page;
+  const number = Number(raw);
+  return Number.isInteger(number) && number >= 1 ? number : 1;
+}
+
+const hrefFor = (page: number) => (page <= 1 ? "/categories" : "/categories?page=" + page);
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}): Promise<Metadata> {
+  const page = pageOf(await searchParams);
+  const suffix = page > 1 ? ` - Page ${page}` : "";
+
+  return {
+    title: { absolute: `All Game Categories${suffix} - Free Online Games | ${siteConfig.name}` },
+    description: `Browse every game category on ${siteConfig.name}: action, racing, puzzle, 3D, 2 player, animal, cooking and more. All free to play online, no download.`,
+    alternates: { canonical: hrefFor(page) },
+  };
+}
+
+export default function CategoriesPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main>
+    <main className="rounded-2xl bg-black p-4 text-white md:p-6">
       <h1 className="text-xl font-bold md:text-3xl">All categories</h1>
-      <p className="mt-2 max-w-2xl text-sm text-muted">
+      <p className="mt-2 max-w-2xl text-sm text-neutral-400">
         Pick a category and play free online games right in your browser. Looking for something
         specific? Search for it below.
       </p>
       <div className="mt-4">
         <Suspense fallback={<GridSkeleton />}>
-          <CategoriesContent />
+          <CategoriesContent searchParams={searchParams} />
         </Suspense>
       </div>
     </main>
   );
 }
 
-async function CategoriesContent() {
-  const [categories, tagCategories] = await Promise.all([getCategories(), getAllTagCategories()]);
+async function CategoriesContent({ searchParams }: { searchParams: SearchParams }) {
+  const page = pageOf(await searchParams);
+  const tiles = await getCategoryTiles();
 
-  // A slug that is both a sidebar category and a tag category is shown once (as the sidebar category).
-  const mainSlugs = new Set(categories.map((category) => category.slug));
+  if (tiles.length === 0) return <p className="text-muted">No categories yet.</p>;
 
-  const tiles: CategoryTile[] = [
-    ...categories.map((category) => ({
-      slug: category.slug,
-      name: withGames(category.name),
-      href: "/category/" + category.slug,
-      imageUrl: null,
-    })),
-    ...tagCategories
-      .filter((category) => !mainSlugs.has(category.slug))
-      .map((category) => ({
-        slug: category.slug,
-        name: category.name,
-        href: "/tag/" + category.slug,
-        imageUrl: category.imageUrl,
-      })),
-  ].sort((a, b) => sortKey(a.name).localeCompare(sortKey(b.name), "en"));
+  const pageCount = Math.max(1, Math.ceil(tiles.length / PAGE_SIZE));
+  const mobilePageCount = Math.max(1, Math.ceil(tiles.length / MOBILE_PAGE_SIZE));
+  if (page > mobilePageCount) notFound();
+  const desktopPage = Math.min(page, pageCount);
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     name: "All game categories",
-    url: siteConfig.url + "/categories",
+    url: siteConfig.url + hrefFor(page),
     mainEntity: {
       "@type": "ItemList",
-      itemListElement: tiles.slice(0, 100).map((tile, index) => ({
+      itemListElement: tiles.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((tile, index) => ({
         "@type": "ListItem",
-        position: index + 1,
+        position: (page - 1) * PAGE_SIZE + index + 1,
         name: tile.name,
         url: siteConfig.url + tile.href,
       })),
     },
   };
 
-  if (tiles.length === 0) return <p className="text-muted">No categories yet.</p>;
-
   return (
     <>
       <JsonLd data={jsonLd} />
-      <CategoryGrid tiles={tiles} />
+      <CategoryGrid
+        tiles={tiles}
+        page={page}
+        footer={
+          <Pagination
+            sort="popular"
+            filters={{}}
+            page={desktopPage}
+            pageCount={pageCount}
+            hrefFor={hrefFor}
+          />
+        }
+        mobileFooter={
+          <Pagination
+            sort="popular"
+            filters={{}}
+            page={page}
+            pageCount={mobilePageCount}
+            hrefFor={hrefFor}
+          />
+        }
+      />
     </>
   );
 }
@@ -85,10 +112,10 @@ function GridSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7"
+      className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8"
     >
-      {Array.from({ length: 24 }, (_, i) => (
-        <div key={i} className="h-12 animate-pulse rounded-xl bg-border" />
+      {Array.from({ length: 12 }, (_, i) => (
+        <div key={i} className="aspect-[4/3] animate-pulse rounded-xl bg-neutral-900" />
       ))}
     </div>
   );

@@ -1,15 +1,14 @@
 "use client";
 
-import { Search, Shapes } from "lucide-react";
+import { Gamepad2, Search } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { categoryIcons } from "@/components/layout/category-icons";
+import type { CategoryTile } from "@/lib/category-tiles";
+import { cn } from "@/lib/cn";
 
-export type CategoryTile = {
-  slug: string;
-  name: string;
-  href: string;
-  imageUrl: string | null;
-};
+const DESKTOP_SIZE = 24;
+const MOBILE_SIZE = 12;
 
 const squash = (value: string) =>
   value
@@ -17,12 +16,75 @@ const squash = (value: string) =>
     .replace(/\bgames?\b/g, "")
     .replace(/[^a-z0-9]/g, "");
 
-// The /categories grid with a search box. Every tile is a normal link in the page HTML,
-// so Google sees all of them even though the filter itself runs in the browser.
-export function CategoryGrid({ tiles }: { tiles: CategoryTile[] }) {
+const gridClass =
+  "grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8";
+
+// The /categories grid. Phones show 12 per page, larger screens 24. Both are chosen with CSS,
+// so the page does not jump after loading. While searching, all matches are shown.
+export function CategoryGrid({
+  tiles,
+  page,
+  footer,
+  mobileFooter,
+}: {
+  tiles: CategoryTile[];
+  page: number;
+  footer?: ReactNode;
+  mobileFooter?: ReactNode;
+}) {
   const [value, setValue] = useState("");
   const needle = squash(value);
-  const shown = needle ? tiles.filter((tile) => squash(tile.name).includes(needle)) : tiles;
+  const searching = needle.length > 0;
+  const matches = searching ? tiles.filter((tile) => squash(tile.name).includes(needle)) : tiles;
+
+  // A phone has more pages than a desktop, so the desktop page number is capped.
+  const desktopPage = Math.min(page, Math.max(1, Math.ceil(tiles.length / DESKTOP_SIZE)));
+  const onPage = (index: number, current: number, size: number) =>
+    index >= (current - 1) * size && index < current * size;
+
+  const cards = matches.flatMap((tile, index) => {
+    const mobile = searching || onPage(index, page, MOBILE_SIZE);
+    const desktop = searching || onPage(index, desktopPage, DESKTOP_SIZE);
+    if (!mobile && !desktop) return [];
+
+    const title = tile.name.replace(/\s+games?$/i, "") || tile.name;
+    const Icon = categoryIcons[tile.slug] ?? Gamepad2;
+
+    return [
+      <li key={tile.href} className={cn(!mobile && "max-sm:hidden", !desktop && "sm:hidden")}>
+        <Link
+          href={tile.href}
+          title={tile.name}
+          className="group block h-full rounded-xl border border-white/10 p-1.5 transition duration-200 hover:-translate-y-0.5 hover:border-[#0000FF] focus-visible:outline-2 focus-visible:outline-[#0000FF] motion-reduce:transform-none"
+        >
+          <span className="relative block aspect-[4/3] overflow-hidden rounded-lg bg-neutral-900">
+            {tile.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={tile.imageUrl}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
+              />
+            ) : (
+              <span className="grid size-full place-items-center text-neutral-600">
+                <Icon size={28} strokeWidth={1.5} aria-hidden="true" />
+              </span>
+            )}
+          </span>
+          <span className="mt-2 block truncate px-0.5 text-sm font-semibold text-white">
+            {title}
+          </span>
+          {tile.gameCount !== null ? (
+            <span className="block px-0.5 pb-0.5 text-xs text-neutral-400">
+              {tile.gameCount} {tile.gameCount === 1 ? "game" : "games"}
+            </span>
+          ) : null}
+        </Link>
+      </li>,
+    ];
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -31,7 +93,7 @@ export function CategoryGrid({ tiles }: { tiles: CategoryTile[] }) {
           size={18}
           strokeWidth={1.75}
           aria-hidden="true"
-          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400"
         />
         <input
           type="search"
@@ -40,49 +102,27 @@ export function CategoryGrid({ tiles }: { tiles: CategoryTile[] }) {
           placeholder="Search categories, e.g. animal, 3D, cooking"
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          className="h-11 w-full rounded-lg border border-border bg-surface pl-11 pr-4 text-sm placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="h-11 w-full rounded-xl border border-white/10 bg-neutral-950 pl-11 pr-4 text-sm text-white placeholder:text-neutral-500 focus:border-[#0000FF] focus:outline-none focus:ring-1 focus:ring-[#0000FF]"
         />
       </div>
 
-      <p className="text-sm text-muted" aria-live="polite">
-        {shown.length} {shown.length === 1 ? "category" : "categories"}
+      <p className="text-sm text-neutral-400" aria-live="polite">
+        {searching
+          ? `${matches.length} ${matches.length === 1 ? "category" : "categories"} found`
+          : `${tiles.length} categories`}
       </p>
 
-      {shown.length === 0 ? (
-        <p className="text-muted">No category matches your search.</p>
+      {cards.length === 0 ? (
+        <p className="text-neutral-400">No category matches your search.</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7">
-          {shown.map((tile) => (
-            <li key={tile.href}>
-              <Link
-                href={tile.href}
-                className="flex min-h-12 items-center gap-2.5 rounded-xl border border-border bg-surface p-2 transition-colors hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-              >
-                {tile.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={tile.imageUrl}
-                    alt=""
-                    width={36}
-                    height={36}
-                    loading="lazy"
-                    className="size-9 shrink-0 rounded-lg object-contain"
-                  />
-                ) : (
-                  <span
-                    aria-hidden="true"
-                    className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand/15 text-brand"
-                  >
-                    <Shapes size={18} strokeWidth={1.75} />
-                  </span>
-                )}
-                <span className="min-w-0 text-xs font-semibold uppercase leading-tight tracking-wide">
-                  {tile.name}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <ul className={gridClass}>{cards}</ul>
+      )}
+
+      {searching ? null : (
+        <>
+          <div className="sm:hidden">{mobileFooter}</div>
+          <div className="max-sm:hidden">{footer}</div>
+        </>
       )}
     </div>
   );

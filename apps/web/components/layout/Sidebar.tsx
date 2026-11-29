@@ -1,11 +1,13 @@
-import { LayoutGrid, Shapes } from "lucide-react";
+import { Shapes, Tags } from "lucide-react";
 import { Suspense } from "react";
+import { AllCategoriesMenu } from "@/components/layout/AllCategoriesMenu";
 import { categoryIcons } from "@/components/layout/category-icons";
 import { Icon } from "@/components/layout/icons";
 import { Logo } from "@/components/layout/Logo";
 import { NavLink } from "@/components/layout/NavLink";
 import { SidebarShell, SidebarSpacer } from "@/components/layout/SidebarShell";
 import { t } from "@/i18n";
+import { getCategoryTiles } from "@/lib/category-tiles";
 import { getCategories } from "@/lib/games";
 import { sidebarNav } from "@/lib/nav";
 
@@ -23,6 +25,26 @@ const groupTitleClass =
 
 function IconBox({ children }: { children: React.ReactNode }) {
   return <span className="grid size-5 shrink-0 place-items-center">{children}</span>;
+}
+
+const allCategoriesIcon = (
+  <IconBox>
+    <Tags size={20} strokeWidth={1.75} aria-hidden="true" />
+  </IconBox>
+);
+
+// "All Categories": a mouse over it shows every category name (desktop). The names are read here
+// on the server and handed to the small client component that draws the panel.
+async function AllCategoriesItem() {
+  const tiles = await getCategoryTiles();
+  return (
+    <AllCategoriesMenu
+      items={tiles.map(({ slug, name, href }) => ({ slug, name, href }))}
+      icon={allCategoriesIcon}
+      itemClass={itemClass}
+      labelClass={labelClass}
+    />
+  );
 }
 
 async function SidebarCategories() {
@@ -89,14 +111,19 @@ export function Sidebar() {
                 if (item.href !== "/games") return [row];
                 return [
                   row,
-                  <li key="/categories">
-                    <NavLink href="/categories" className={itemClass} title="All Categories">
-                      <IconBox>
-                        <LayoutGrid size={20} strokeWidth={1.75} aria-hidden="true" />
-                      </IconBox>
-                      <span className={labelClass}>All Categories</span>
-                    </NavLink>
-                  </li>,
+                  <Suspense
+                    key="/categories"
+                    fallback={
+                      <li>
+                        <NavLink href="/categories" className={itemClass} title="All Categories">
+                          {allCategoriesIcon}
+                          <span className={labelClass}>All Categories</span>
+                        </NavLink>
+                      </li>
+                    }
+                  >
+                    <AllCategoriesItem />
+                  </Suspense>,
                 ];
               })}
             </ul>

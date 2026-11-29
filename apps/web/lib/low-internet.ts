@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 export type NetworkStatus = "ok" | "slow" | "offline";
 
-type Connection = EventTarget & { effectiveType?: string };
+type Connection = EventTarget & { effectiveType?: string; saveData?: boolean };
 
 // Chrome, Edge and most Android browsers have this. Safari and Firefox do not.
 function getConnection() {
@@ -11,7 +11,10 @@ function getConnection() {
 
 function readStatus(): NetworkStatus {
   if (!navigator.onLine) return "offline";
-  const type = getConnection()?.effectiveType;
+  const connection = getConnection();
+  // The visitor turned on the browser's data saver: treat it like a slow network.
+  if (connection?.saveData) return "slow";
+  const type = connection?.effectiveType;
   return type === "slow-2g" || type === "2g" || type === "3g" ? "slow" : "ok";
 }
 

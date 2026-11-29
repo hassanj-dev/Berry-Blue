@@ -318,6 +318,12 @@ html[data-low-internet] .card-preview {
 }
 /* ==== phase6-fixes:end ==== */
 
+/* ==== preview-video:start ==== */
+html[data-low-internet] .card-video {
+  display: none !important;
+}
+/* ==== preview-video:end ==== */
+
 /* ==== mobile-safe-area:start ==== */
 /* Notched phones in landscape: keep the page out from under the notch. The values are 0 everywhere else. */
 body {

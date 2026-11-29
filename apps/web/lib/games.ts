@@ -20,11 +20,11 @@ const SORT_COLUMN = {
 } as const;
 
 const GAME_COLUMNS =
-  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, embed_url, tags, devices, provider, created_at, play_count, like_count, dislike_count, categories(slug)";
+  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, preview_url, embed_url, tags, devices, provider, created_at, play_count, like_count, dislike_count, categories(slug)";
 
 // "!inner" means: only games whose category matches the filter.
 const GAME_COLUMNS_INNER =
-  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, embed_url, tags, devices, provider, created_at, play_count, like_count, dislike_count, categories!inner(slug)";
+  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, preview_url, embed_url, tags, devices, provider, created_at, play_count, like_count, dislike_count, categories!inner(slug)";
 
 const SLUG_PATTERN = /^[a-z0-9-]+$/;
 
@@ -61,6 +61,7 @@ function parseBase(row: unknown) {
     metaDescription: r.meta_description,
     thumbFocusX: r.thumb_focus_x,
     thumbnailUrl: r.thumbnail_url,
+    previewUrl: r.preview_url,
     embedUrl: r.embed_url,
     categorySlug: category?.slug,
     tags: r.tags,
@@ -319,17 +320,29 @@ async function loadPublishedSlugs(): Promise<string[]> {
 
   const supabase = createPublicClient();
 
-  const { data, error } = await supabase
-    .from("games")
-    .select("slug")
-    .eq("is_published", true)
-    .order("id");
+  // Supabase returns at most 1000 rows per request, so the list is read page by page.
+  const PAGE = 1000;
+  const slugs: string[] = [];
 
-  if (error) throw new Error(`getPublishedSlugs failed: ${error.message}`);
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("games")
+      .select("slug")
+      .eq("is_published", true)
+      .order("id")
+      .range(from, from + PAGE - 1);
 
-  return (data ?? [])
-    .map((row: { slug?: unknown }) => String(row.slug ?? ""))
-    .filter((slug) => SLUG_PATTERN.test(slug));
+    if (error) throw new Error(`getPublishedSlugs failed: ${error.message}`);
+
+    const rows = (data ?? []) as { slug?: unknown }[];
+    for (const row of rows) {
+      const slug = String(row.slug ?? "");
+      if (SLUG_PATTERN.test(slug)) slugs.push(slug);
+    }
+    if (rows.length < PAGE) break;
+  }
+
+  return slugs;
 }
 
 async function getPublishedSlugs(): Promise<string[]> {
@@ -383,11 +396,15 @@ export async function getCategories(): Promise<Category[]> {
   }
 }
 
+// A wrong slug never reaches the cache.
 export async function getCategoryBySlug(slug: string): Promise<Category | null> {
+  if (!SLUG_PATTERN.test(slug)) return null;
+  return loadCategoryBySlug(slug);
+}
+
+async function loadCategoryBySlug(slug: string): Promise<Category | null> {
   "use cache";
   cacheLife({ stale: 30, revalidate: 3600, expire: 86400 });
-
-  if (!SLUG_PATTERN.test(slug)) return null;
 
   const supabase = createPublicClient();
 

@@ -9,16 +9,21 @@ type NavLinkProps = {
   href: string;
   className?: string;
   activeClassName?: string;
+  // Tooltip, used by the icon-only sidebar rail.
+  title?: string;
   children: ReactNode;
 };
 
-export function NavLink({ href, className, activeClassName, children }: NavLinkProps) {
+export function NavLink({ href, className, activeClassName, title, children }: NavLinkProps) {
   const pathname = usePathname();
-  const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+  // "/games" is active on "/games" and "/games/x", but not on "/games-old" or "/game/x".
+  const active =
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
 
   return (
     <Link
       href={href}
+      title={title}
       aria-current={active ? "page" : undefined}
       className={cn(className, active && activeClassName)}
     >

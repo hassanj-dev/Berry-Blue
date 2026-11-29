@@ -63,7 +63,7 @@ async function SidebarCategories() {
             return (
               <li key={category.id}>
                 <NavLink
-                  href={"/category/" + category.slug}
+                  href={"/categories/" + category.slug}
                   className={itemClass}
                   title={category.name}
                 >

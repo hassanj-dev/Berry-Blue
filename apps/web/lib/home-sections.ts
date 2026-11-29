@@ -66,7 +66,7 @@ export const BRAIN_GAMES: HomeSectionConfig = {
   icon: Puzzle,
   iconClass: "text-muted",
   count: 6,
-  href: "/category/puzzle",
+  href: "/categories/puzzle",
   source: {
     kind: "match",
     categories: ["puzzle"],
@@ -81,7 +81,7 @@ export const MULTIPLAYER_GAMES: HomeSectionConfig = {
   icon: Users,
   iconClass: "text-muted",
   count: 8,
-  href: "/category/multiplayer",
+  href: "/categories/multiplayer",
   source: {
     kind: "match",
     categories: ["multiplayer"],
@@ -96,7 +96,7 @@ export const RACING_GAMES: HomeSectionConfig = {
   icon: Car,
   iconClass: "text-muted",
   count: 6,
-  href: "/category/racing",
+  href: "/categories/racing",
   source: {
     kind: "match",
     categories: ["racing"],
@@ -111,7 +111,7 @@ export const BEAUTY_GAMES: HomeSectionConfig = {
   icon: Sparkles,
   iconClass: "text-muted",
   count: 8,
-  href: "/category/beauty",
+  href: "/categories/beauty",
   source: {
     kind: "match",
     categories: ["beauty", "girls"],
@@ -126,7 +126,7 @@ export const ADVENTURE_GAMES: HomeSectionConfig = {
   icon: Compass,
   iconClass: "text-muted",
   count: 8,
-  href: "/category/adventure",
+  href: "/categories/adventure",
   source: {
     kind: "match",
     categories: ["adventure"],
@@ -141,7 +141,7 @@ export const ACTION_GAMES: HomeSectionConfig = {
   icon: Flame,
   iconClass: "text-muted",
   count: 8,
-  href: "/category/action",
+  href: "/categories/action",
   source: {
     kind: "match",
     categories: ["action"],
@@ -156,7 +156,7 @@ export const SPORTS_GAMES: HomeSectionConfig = {
   icon: Volleyball,
   iconClass: "text-muted",
   count: 8,
-  href: "/category/sports",
+  href: "/categories/sports",
   source: {
     kind: "match",
     categories: ["sports"],

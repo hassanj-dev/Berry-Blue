@@ -18,7 +18,7 @@ export async function CategoryChips({ current }: { current?: string }) {
           return (
             <li key={category.id}>
               <Link
-                href={"/category/" + category.slug}
+                href={"/categories/" + category.slug}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-medium",

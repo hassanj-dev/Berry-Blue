@@ -1,0 +1,57 @@
+import { cacheLife, cacheTag } from "next/cache";
+import { createPublicClient } from "@/lib/supabase/public";
+
+export type CategoryStats = {
+  // Published games per main category id.
+  counts: Record<string, number>;
+  // Thumbnail of the most played game, keyed by main category id and by tag.
+  thumbs: Record<string, string>;
+};
+
+// One pass over the published games, most played first.
+async function loadStats(): Promise<CategoryStats> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 300, expire: 3600 });
+  cacheTag("games");
+
+  const supabase = createPublicClient();
+  const counts = new Map<string, number>();
+  const thumbs = new Map<string, string>();
+  const PAGE = 1000;
+
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("games")
+      .select("category_id, tags, thumbnail_url")
+      .eq("is_published", true)
+      .order("play_count", { ascending: false })
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(`getCategoryStats failed: ${error.message}`);
+
+    const rows = data ?? [];
+    for (const row of rows) {
+      const id = String(row.category_id);
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+      const thumb = typeof row.thumbnail_url === "string" ? row.thumbnail_url : "";
+      if (!thumb) continue;
+      const tags = Array.isArray(row.tags) ? row.tags.map(String) : [];
+      for (const key of [id, ...tags]) {
+        if (!thumbs.has(key)) thumbs.set(key, thumb);
+      }
+    }
+    if (rows.length < PAGE) break;
+  }
+
+  return { counts: Object.fromEntries(counts), thumbs: Object.fromEntries(thumbs) };
+}
+
+// null = the games could not be read.
+export async function getCategoryStats(): Promise<CategoryStats | null> {
+  try {
+    return await loadStats();
+  } catch (error) {
+    console.error(error);
+    return null;
+  }
+}

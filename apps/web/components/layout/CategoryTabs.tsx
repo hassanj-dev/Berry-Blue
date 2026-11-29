@@ -36,7 +36,7 @@ export async function CategoryTabs({ highlightAll = false }: { highlightAll?: bo
             const CategoryIcon = categoryIcons[category.slug] ?? Shapes;
             return (
               <li key={category.id} className="shrink-0">
-                <NavLink href={"/category/" + category.slug} className={tab}>
+                <NavLink href={"/categories/" + category.slug} className={tab}>
                   <CategoryIcon size={18} strokeWidth={1.75} aria-hidden="true" />
                   {category.name}
                 </NavLink>

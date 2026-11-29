@@ -1,9 +1,9 @@
 "use client";
 
 import { Gamepad2, Search } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { categoryIcons } from "@/components/layout/category-icons";
 import type { CategoryTile } from "@/lib/category-tiles";
 import { cn } from "@/lib/cn";
 
@@ -48,7 +48,10 @@ export function CategoryGrid({
     if (!mobile && !desktop) return [];
 
     const title = tile.name.replace(/\s+games?$/i, "") || tile.name;
-    const Icon = categoryIcons[tile.slug] ?? Gamepad2;
+    // Local and Supabase images are resized by Next.js. Other hosts are not in next.config.
+    const optimized =
+      tile.imageUrl?.startsWith("/") ||
+      tile.imageUrl?.includes(".supabase.co/storage/v1/object/public/");
 
     return [
       <li key={tile.href} className={cn(!mobile && "max-sm:hidden", !desktop && "sm:hidden")}>
@@ -58,7 +61,15 @@ export function CategoryGrid({
           className="group block h-full rounded-xl border border-white/10 p-1.5 transition duration-200 hover:-translate-y-0.5 hover:border-[#0000FF] focus-visible:outline-2 focus-visible:outline-[#0000FF] motion-reduce:transform-none"
         >
           <span className="relative block aspect-[4/3] overflow-hidden rounded-lg bg-neutral-900">
-            {tile.imageUrl ? (
+            {tile.imageUrl && optimized ? (
+              <Image
+                src={tile.imageUrl}
+                alt=""
+                fill
+                sizes="(min-width: 1536px) 12vw, (min-width: 1024px) 16vw, (min-width: 640px) 25vw, 50vw"
+                className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
+              />
+            ) : tile.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={tile.imageUrl}
@@ -69,7 +80,7 @@ export function CategoryGrid({
               />
             ) : (
               <span className="grid size-full place-items-center text-neutral-600">
-                <Icon size={28} strokeWidth={1.5} aria-hidden="true" />
+                <Gamepad2 size={28} strokeWidth={1.5} aria-hidden="true" />
               </span>
             )}
           </span>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CategoryGrid } from "@/components/game/CategoryGrid";
 import { Pagination } from "@/components/game/Pagination";
@@ -54,13 +54,17 @@ export default function CategoriesPage({ searchParams }: { searchParams: SearchP
 
 async function CategoriesContent({ searchParams }: { searchParams: SearchParams }) {
   const page = pageOf(await searchParams);
-  const tiles = await getCategoryTiles();
+  // Empty categories are hidden. Most games first; equal counts stay A to Z.
+  // A null count means it could not be read, so that category stays visible.
+  const tiles = (await getCategoryTiles())
+    .filter((tile) => tile.gameCount !== 0)
+    .sort((a, b) => (b.gameCount ?? 0) - (a.gameCount ?? 0));
 
   if (tiles.length === 0) return <p className="text-muted">No categories yet.</p>;
 
   const pageCount = Math.max(1, Math.ceil(tiles.length / PAGE_SIZE));
   const mobilePageCount = Math.max(1, Math.ceil(tiles.length / MOBILE_PAGE_SIZE));
-  if (page > mobilePageCount) notFound();
+  if (page > mobilePageCount) redirect(hrefFor(mobilePageCount));
   const desktopPage = Math.min(page, pageCount);
 
   const jsonLd = {

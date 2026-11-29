@@ -1,7 +1,8 @@
-import { CircleAlert, Home } from "lucide-react";
+import { CircleAlert, Gamepad2, Home } from "lucide-react";
 import type { Metadata } from "next";
 import { Chakra_Petch } from "next/font/google";
 import Link from "next/link";
+import { FullScreenPortal } from "@/components/site/FullScreenPortal";
 
 const digitsFont = Chakra_Petch({ weight: "700", subsets: ["latin"] });
 
@@ -78,31 +79,40 @@ function Truck() {
 
 export default function NotFound() {
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4 py-8">
-      <div className="flex w-full max-w-xs flex-col items-center gap-3 text-center">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-xs font-medium text-brand">
-          <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" />
-          Error 404
-        </span>
-        <p
-          aria-hidden="true"
-          className={digitsFont.className + " text-6xl leading-none text-brand md:text-7xl"}
-        >
-          404
-        </p>
-        <h1 className="text-xl font-bold">Page Not Found</h1>
-        <p className="text-sm text-muted">
-          The page you&apos;re looking for doesn&apos;t exist or may have been moved.
-        </p>
-        <Truck />
-        <Link
-          href="/"
-          className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-        >
-          <Home size={16} strokeWidth={1.5} aria-hidden="true" />
-          Back to Home
-        </Link>
-      </div>
-    </main>
+    <FullScreenPortal>
+      <main className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-background px-4 py-8">
+        <div className="flex w-full max-w-xs flex-col items-center gap-3 text-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1 text-xs font-medium text-brand">
+            <CircleAlert size={14} strokeWidth={1.5} aria-hidden="true" />
+            Error 404
+          </span>
+          <p
+            aria-hidden="true"
+            className={digitsFont.className + " text-6xl leading-none text-brand md:text-7xl"}
+          >
+            404
+          </p>
+          <h1 className="text-xl font-bold">Page Not Found</h1>
+          <p className="text-sm text-muted">
+            The page you&apos;re looking for doesn&apos;t exist or may have been moved.
+          </p>
+          <Truck />
+          <Link
+            href="/"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+          >
+            <Home size={16} strokeWidth={1.5} aria-hidden="true" />
+            Back to Home
+          </Link>
+          <Link
+            href="/games"
+            className="inline-flex h-10 items-center gap-2 rounded-lg border border-border px-5 text-sm font-medium transition-colors hover:border-border-strong hover:bg-foreground/5"
+          >
+            <Gamepad2 size={16} strokeWidth={1.5} aria-hidden="true" />
+            Browse games
+          </Link>{" "}
+        </div>
+      </main>
+    </FullScreenPortal>
   );
 }

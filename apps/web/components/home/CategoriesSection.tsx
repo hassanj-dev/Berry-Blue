@@ -44,7 +44,7 @@ export async function CategoriesSection() {
           return (
             <li key={category.id} className="w-40 shrink-0 snap-start md:w-auto">
               <Link
-                href={"/category/" + category.slug}
+                href={"/categories/" + category.slug}
                 className="flex h-14 items-center gap-3 rounded-xl border border-border bg-surface p-2 pr-3 transition-colors hover:border-brand md:h-16"
               >
                 <span

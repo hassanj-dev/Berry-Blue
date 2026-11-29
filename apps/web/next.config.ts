@@ -16,6 +16,9 @@ const nextConfig: NextConfig = {
     return [
       { source: "/privacy", destination: "/privacy-policy", permanent: true },
       { source: "/terms", destination: "/terms-of-service", permanent: true },
+      // Old category addresses. Change to permanent: true once the new pages are tested.
+      { source: "/category/:slug", destination: "/categories/:slug", permanent: false },
+      { source: "/tag/:slug", destination: "/categories/:slug", permanent: false },
     ];
   },
   async headers() {

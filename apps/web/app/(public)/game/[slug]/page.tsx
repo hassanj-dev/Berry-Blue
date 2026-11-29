@@ -163,7 +163,7 @@ async function GameContent({ params }: { params: Params }) {
         <ul className="flex flex-wrap gap-2">
           <li>
             <Link
-              href={"/category/" + game.categorySlug}
+              href={"/categories/" + game.categorySlug}
               className="inline-block rounded-full bg-brand/15 px-3 py-1 text-xs capitalize text-brand hover:bg-brand/25"
             >
               {game.categorySlug}
@@ -172,7 +172,7 @@ async function GameContent({ params }: { params: Params }) {
           {game.tags.map((tag) => (
             <li key={tag}>
               <Link
-                href={"/tag/" + encodeURIComponent(tag)}
+                href={"/categories/" + encodeURIComponent(tag)}
                 className="inline-block rounded-full bg-foreground/10 px-3 py-1 text-xs text-foreground transition-colors hover:bg-foreground/20"
               >
                 {tag}
@@ -210,7 +210,7 @@ async function GameContent({ params }: { params: Params }) {
               </Link>
               {/* Phone only: desktop keeps its current layout. */}
               <Link
-                href={"/category/" + game.categorySlug}
+                href={"/categories/" + game.categorySlug}
                 className="inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-sm text-brand transition-colors hover:underline sm:hidden"
               >
                 {t("game.seeAll")}

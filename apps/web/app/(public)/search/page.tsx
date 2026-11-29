@@ -46,7 +46,7 @@ async function SearchResults({ searchParams }: { searchParams: SearchParams }) {
             {categories.map((category) => (
               <li key={category.slug}>
                 <Link
-                  href={"/tag/" + category.slug}
+                  href={"/categories/" + category.slug}
                   className="inline-block rounded-full bg-brand/15 px-3 py-1.5 text-sm font-medium text-brand hover:bg-brand/25"
                 >
                   {category.name} &rarr;

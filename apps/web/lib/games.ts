@@ -10,6 +10,8 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { findTagCategories, searchTagCandidates } from "@/lib/tag-categories";
 
 export type ShelfName = SortName;
+// "az" is used by the category pages only.
+export type ListSort = SortName | "az";
 
 // A game plus the counters the cards show on hover.
 export type Game = BaseGame & { playCount: number; likeCount: number; dislikeCount: number };
@@ -18,6 +20,7 @@ const SORT_COLUMN = {
   trending: "trending_score",
   new: "created_at",
   popular: "play_count",
+  az: "title",
 } as const;
 
 const GAME_COLUMNS =
@@ -132,7 +135,7 @@ export type GamesPage = {
 
 // Filters come in as plain strings (null = no filter) so the cache key stays simple.
 async function loadGamesPage(
-  sort: SortName,
+  sort: ListSort,
   page: number,
   pageSize: number,
   category: string | null,
@@ -179,7 +182,7 @@ async function loadGamesPage(
   const from = (page - 1) * pageSize;
 
   const { data, error } = await listQuery
-    .order(SORT_COLUMN[sort], { ascending: false })
+    .order(SORT_COLUMN[sort], { ascending: sort === "az" })
     .order("id")
     .range(from, from + pageSize - 1);
 
@@ -190,7 +193,7 @@ async function loadGamesPage(
 
 // null = the database could not be reached.
 export async function getGamesPage(
-  sort: SortName,
+  sort: ListSort,
   page: number,
   filters: GamesFilters = {},
   pageSize = PAGE_SIZE,

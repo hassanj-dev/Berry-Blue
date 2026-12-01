@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FaDiscord, FaInstagram, FaLinkedinIn, FaTiktok, FaYoutube } from "react-icons/fa6";
+import { CookieSettingsButton } from "@/components/layout/CookieConsent";
 import { t } from "@/i18n";
 import { Logo } from "@/components/layout/Logo";
 import { siteConfig } from "@/lib/site";
@@ -7,6 +8,21 @@ import { socialLinks } from "@/lib/social";
 
 // An empty href means the page does not exist yet: the name is shown without a link.
 const columns = [
+  {
+    title: "footer.company",
+    items: [
+      { label: "footer.aboutUs", href: "/about" },
+      { label: "footer.contactUs", href: "/contact" },
+    ],
+  },
+  {
+    title: "footer.legal",
+    items: [
+      { label: "footer.privacyPolicy", href: "/privacy-policy" },
+      { label: "footer.termsOfService", href: "/terms-of-service" },
+      { label: "footer.cookiePolicy", href: "/cookie-policy" },
+    ],
+  },
   {
     title: "footer.playTitle",
     items: [
@@ -25,20 +41,6 @@ const columns = [
       { label: "footer.shop", href: "" },
     ],
   },
-  {
-    title: "footer.company",
-    items: [
-      { label: "footer.aboutUs", href: "/about" },
-      { label: "footer.contactUs", href: "/contact" },
-    ],
-  },
-  {
-    title: "footer.legal",
-    items: [
-      { label: "footer.privacyPolicy", href: "/privacy-policy" },
-      { label: "footer.termsOfService", href: "/terms-of-service" },
-    ],
-  },
 ] as const;
 
 // Profile addresses are in lib/social.ts. A network with no address there is not shown.
@@ -52,6 +54,9 @@ const social = [
 
 const iconClass =
   "flex size-10 items-center justify-center rounded-lg bg-foreground/10 transition hover:-translate-y-0.5 hover:bg-primary hover:text-white";
+
+const linkClass =
+  "text-[#858B9A] transition-colors hover:text-white [html[data-theme=light]_&]:text-muted [html[data-theme=light]_&]:hover:text-foreground";
 
 export function Footer() {
   return (
@@ -96,30 +101,29 @@ export function Footer() {
               {column.items.map((item) => (
                 <li key={item.label}>
                   {item.href ? (
-                    <Link
-                      href={item.href}
-                      className="text-[#858B9A] transition-colors hover:text-white [html[data-theme=light]_&]:text-muted [html[data-theme=light]_&]:hover:text-foreground"
-                    >
+                    <Link href={item.href} className={linkClass}>
                       {t(item.label)}
                     </Link>
                   ) : (
-                    <span
-                      className="cursor-default text-[#858B9A] transition-colors hover:text-white [html[data-theme=light]_&]:text-muted [html[data-theme=light]_&]:hover:text-foreground"
-                      title={t("footer.comingSoon")}
-                    >
+                    <span className={"cursor-default " + linkClass} title={t("footer.comingSoon")}>
                       {t(item.label)}
                     </span>
                   )}
                 </li>
               ))}
+              {column.title === "footer.legal" && (
+                <li>
+                  <CookieSettingsButton className={"cursor-pointer " + linkClass} />
+                </li>
+              )}
             </ul>
           </nav>
         ))}
       </div>
 
-      <p className="mt-12 px-4 pb-7 text-center text-[11px] text-muted">
-        {t("footer.copyright", { name: siteConfig.name })}
-      </p>
+      <div className="mx-auto mt-12 max-w-[1400px] px-4 pb-7 text-center text-xs text-muted md:px-8">
+        <p>{t("footer.copyright", { name: siteConfig.name })}</p>
+      </div>
     </footer>
   );
 }

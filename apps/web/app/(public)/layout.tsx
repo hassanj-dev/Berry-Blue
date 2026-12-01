@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { AdsHost } from "@/components/ads/AdsHost";
+import { BackToTop } from "@/components/layout/BackToTop";
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -21,6 +22,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
       <Suspense fallback={null}>
         <AdsHost />
       </Suspense>
+      <BackToTop />
     </div>
   );
 }

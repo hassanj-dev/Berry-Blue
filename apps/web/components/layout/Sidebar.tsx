@@ -20,9 +20,6 @@ const itemClass =
 // In the rail the text is kept for screen readers only.
 const labelClass = "truncate lg:group-data-[expanded=false]/sb:sr-only";
 
-const groupTitleClass =
-  "mb-2 px-3.5 text-[11px] font-semibold uppercase tracking-wider text-muted lg:group-data-[expanded=false]/sb:hidden";
-
 function IconBox({ children }: { children: React.ReactNode }) {
   return <span className="grid size-5 shrink-0 place-items-center">{children}</span>;
 }
@@ -52,10 +49,7 @@ async function SidebarCategories() {
   if (categories.length === 0) return null;
 
   return (
-    <nav aria-labelledby="sidebar-categories" className="border-t border-border pt-3">
-      <h2 id="sidebar-categories" className={groupTitleClass}>
-        {t("nav.categories")}
-      </h2>
+    <nav aria-label={t("nav.categories")} className="border-t border-border pt-3">
       <Suspense fallback={null}>
         <ul className="grid grid-cols-2 gap-1 lg:grid-cols-1">
           {categories.map((category) => {
@@ -107,10 +101,9 @@ export function Sidebar() {
                   </li>
                 );
 
-                // "All Categories" sits right under "All Games".
+                // "All Categories" sits right above "All Games".
                 if (item.href !== "/games") return [row];
                 return [
-                  row,
                   <Suspense
                     key="/categories"
                     fallback={
@@ -124,6 +117,7 @@ export function Sidebar() {
                   >
                     <AllCategoriesItem />
                   </Suspense>,
+                  row,
                 ];
               })}
             </ul>

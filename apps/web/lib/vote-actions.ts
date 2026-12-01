@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { allow } from "@/lib/rate-limit";
 import type { VoteCounts } from "@/lib/vote-count";
 import { createSecretClient } from "@/lib/supabase/secret";
 
@@ -19,6 +20,9 @@ export async function castVote(
 ): Promise<VoteCounts | null> {
   const parsed = inputSchema.safeParse({ gameId, from, to });
   if (!parsed.success) return null;
+
+  // At most 30 vote changes per 10 minutes from one visitor.
+  if (!(await allow("vote", 30, 600))) return null;
 
   try {
     const { data, error } = await createSecretClient().rpc("change_vote", {

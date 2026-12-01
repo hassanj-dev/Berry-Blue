@@ -1,7 +1,14 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FocusEvent,
+  type ReactNode,
+} from "react";
 import { setSidebarOpen, useSidebarOpen } from "@/lib/sidebar-store";
 
 type Props = {
@@ -15,54 +22,69 @@ type Props = {
 
 const HOVER_OPEN_MS = 120;
 
-// Desktop: the empty column the fixed sidebar stands in. It grows with the menu button, so the page moves
-// aside instead of being covered. (Hovering only floats the panel over the page, so nothing jumps.)
+function subscribeDesktop(callback: () => void) {
+  const query = window.matchMedia("(min-width: 1024px)");
+  query.addEventListener("change", callback);
+  return () => query.removeEventListener("change", callback);
+}
+
+function useIsDesktop() {
+  return useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia("(min-width: 1024px)").matches,
+    () => false,
+  );
+}
+
+// Desktop: the column the fixed sidebar stands in. It is 72px (the icon rail) and shrinks to 0 when the
+// menu button hides the rail, so the page uses the whole width. Hovering only floats the wider panel over
+// the page, so nothing jumps.
 export function SidebarSpacer() {
-  const pinned = useSidebarOpen();
+  const hidden = useSidebarOpen();
   return (
     <div
       aria-hidden="true"
       className={
         "hidden shrink-0 transition-[width] duration-200 motion-reduce:transition-none lg:block " +
-        (pinned ? "w-60" : "w-[4.5rem]")
+        (hidden ? "w-0" : "w-[4.5rem]")
       }
     />
   );
 }
 
-// Desktop (lg+): a narrow icon rail that is always there. It grows into a panel that floats OVER the page
-// (the page does not move) while the mouse is on it, while a key-user is inside it, or after the menu button
-// is pressed. It closes on mouse leave, outside click, Esc or a link click.
+// Desktop (lg+): an icon rail that is always there. When the mouse is on it, it opens fully (240px, labels)
+// and floats OVER the page. The menu button hides the whole rail and shows it again.
 // Phone and tablet: the rail is a drawer that slides in from the left when the menu button is pressed.
-// The links are server-rendered children; labels hide themselves with the group-data-[expanded] classes.
+// "pinned" (the store) means: drawer open on phone, rail hidden on desktop.
 export function SidebarShell({ label, closeLabel, header, children }: Props) {
   const pinned = useSidebarOpen();
+  const desktop = useIsDesktop();
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const timer = useRef(0);
   const asideRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  const expanded = pinned || hovered || focused;
+  const hidden = desktop && pinned;
+  const expanded = desktop ? !pinned && (hovered || focused) : pinned;
+  const active = desktop ? expanded : pinned;
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   // Phone drawer: focus moves into it when it opens and goes back to the menu button when it closes.
-  // (On desktop the rail is not a dialog, so the focus is left alone.)
   useEffect(() => {
-    if (!pinned) return;
-    if (window.matchMedia("(min-width: 1024px)").matches) return;
+    if (!pinned || desktop) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeRef.current?.focus();
     return () => {
       if (opener && opener.isConnected) opener.focus();
     };
-  }, [pinned]);
+  }, [pinned, desktop]);
 
   useEffect(() => {
-    if (!expanded) return;
+    if (!active) return;
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Tab" && pinned && !window.matchMedia("(min-width: 1024px)").matches) {
+      if (event.key === "Tab" && pinned && !desktop) {
         // Phone drawer: Tab stays inside it while it is open.
         const items = Array.from(
           asideRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled])") ?? [],
@@ -83,17 +105,16 @@ export function SidebarShell({ label, closeLabel, header, children }: Props) {
         return;
       }
       if (event.key !== "Escape") return;
-      setSidebarOpen(false);
-      setHovered(false);
-      setFocused(false);
+      closeAll();
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [expanded, pinned]);
+  }, [active, pinned, desktop]);
 
   function closeAll() {
     window.clearTimeout(timer.current);
-    setSidebarOpen(false);
+    // Phone: close the drawer. Desktop: only fold the hover panel back to the rail (do not hide the rail).
+    if (!desktop) setSidebarOpen(false);
     setHovered(false);
     setFocused(false);
   }
@@ -109,12 +130,8 @@ export function SidebarShell({ label, closeLabel, header, children }: Props) {
 
   return (
     <>
-      {pinned ? (
-        <div
-          aria-hidden="true"
-          onClick={closeAll}
-          className="fixed inset-0 z-[45] bg-black/50 lg:hidden"
-        />
+      {pinned && !desktop ? (
+        <div aria-hidden="true" onClick={closeAll} className="fixed inset-0 z-[45] bg-black/50" />
       ) : null}
 
       <aside
@@ -122,8 +139,9 @@ export function SidebarShell({ label, closeLabel, header, children }: Props) {
         id="site-sidebar"
         aria-label={label}
         data-expanded={String(expanded)}
+        data-hidden={String(hidden)}
         onPointerEnter={(event) => {
-          if (event.pointerType !== "mouse") return;
+          if (event.pointerType !== "mouse" || !desktop) return;
           window.clearTimeout(timer.current);
           timer.current = window.setTimeout(() => setHovered(true), HOVER_OPEN_MS);
         }}
@@ -142,8 +160,9 @@ export function SidebarShell({ label, closeLabel, header, children }: Props) {
           "data-[expanded=true]:shadow-2xl",
           // Phone: off-canvas drawer. "invisible" also keeps the hidden links out of the tab order.
           "max-lg:invisible max-lg:-translate-x-full max-lg:data-[expanded=true]:visible max-lg:data-[expanded=true]:translate-x-0",
-          // Desktop: starts under the 64px header; 72px rail, 240px when open.
-          "lg:top-[60px] lg:z-[31] lg:w-[4.5rem] lg:data-[expanded=true]:w-60",
+          // Desktop: starts under the 60px header; 72px rail, 240px when hovered; fully hidden by the menu button.
+          "lg:top-[60px] lg:z-[31] lg:w-[4.5rem] lg:data-[expanded=true]:z-[50] lg:data-[expanded=true]:w-60",
+          "lg:data-[hidden=true]:invisible lg:data-[hidden=true]:-translate-x-full",
         ].join(" ")}
       >
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-border pl-4 pr-2 lg:hidden">

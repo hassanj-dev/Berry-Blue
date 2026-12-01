@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { Container } from "@/components/site/Container";
 import { PageHero, type HeroMeta } from "@/components/site/PageHero";
 import { RichText } from "@/components/site/RichText";
-import { cx, focusRing, h2Class, iconProps, metaText } from "@/components/site/ui";
+import { cx, focusRing, iconProps, metaText } from "@/components/site/ui";
 import type { LegalBlock, LegalPage } from "@/lib/static-pages";
 
 function sectionId(index: number) {

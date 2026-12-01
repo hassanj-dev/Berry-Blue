@@ -37,9 +37,9 @@ export async function generateMetadata({
 
 export default function CategoriesPage({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main className="rounded-2xl bg-black p-4 text-white md:p-6">
+    <main className="p-4 md:p-6">
       <h1 className="text-xl font-bold md:text-3xl">All categories</h1>
-      <p className="mt-2 max-w-2xl text-sm text-neutral-400">
+      <p className="mt-2 max-w-2xl text-sm text-muted">
         Pick a category and play free online games right in your browser. Looking for something
         specific? Search for it below.
       </p>
@@ -119,7 +119,7 @@ function GridSkeleton() {
       className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8"
     >
       {Array.from({ length: 12 }, (_, i) => (
-        <div key={i} className="aspect-[4/3] animate-pulse rounded-xl bg-neutral-900" />
+        <div key={i} className="aspect-[4/3] animate-pulse rounded-xl bg-border" />
       ))}
     </div>
   );

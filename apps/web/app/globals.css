@@ -550,3 +550,47 @@ html[data-low-internet] .nf-road::after {
 html[data-low-internet] .rise-in {
   animation: none;
 }
+
+/* ==== card-hover-reveal:start ==== */
+/* Desktop mouse: title and category stay hidden. On hover (or keyboard focus) they slide up
+   and the plays and likes show underneath. Phones and tablets keep title and category visible. */
+.card-shade {
+  transition: opacity 150ms ease-out;
+}
+
+.card-info {
+  transition:
+    margin-bottom 150ms ease-out,
+    opacity 150ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .game-card .card-shade,
+  .game-card .card-info {
+    opacity: 0;
+  }
+
+  .game-card:hover .card-shade,
+  .game-card:hover .card-info,
+  .game-card:has(:focus-visible) .card-shade,
+  .game-card:has(:focus-visible) .card-info {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-shade,
+  .card-info {
+    transition: none;
+  }
+}
+/* ==== card-hover-reveal:end ==== */
+/* ==== card-hover-inline:start ==== */
+/* Tag and stats share one row now, so the title no longer needs to slide up for a second line. */
+@media (hover: hover) and (pointer: fine) {
+  .game-card:hover .card-info,
+  .game-card:has(:focus-visible) .card-info {
+    margin-bottom: 0;
+  }
+}
+/* ==== card-hover-inline:end ==== */

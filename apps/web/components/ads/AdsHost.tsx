@@ -1,6 +1,6 @@
 "use client";
-
 import { X } from "lucide-react";
+import { useConsent } from "@/lib/consent";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { pickAd } from "./pick";
@@ -50,9 +50,14 @@ function parseAds(data: unknown): Ad[] {
   return Array.isArray(data.ads) ? data.ads.filter(isAd) : [];
 }
 
-// Storage can be blocked (private mode): then the ad is simply not limited.
+// Without ads consent, "local" values live in memory only (gone when the page closes).
+// Storage can also be blocked (private mode): then the ad is simply not limited.
+const memoryStore = new Map<string, string>();
+let persistLocal = false;
+
 function read(store: "session" | "local", key: string): string | null {
   try {
+    if (store === "local" && !persistLocal) return memoryStore.get(key) ?? null;
     return (store === "session" ? sessionStorage : localStorage).getItem(key);
   } catch {
     return null;
@@ -61,6 +66,10 @@ function read(store: "session" | "local", key: string): string | null {
 
 function write(store: "session" | "local", key: string, value: string) {
   try {
+    if (store === "local" && !persistLocal) {
+      memoryStore.set(key, value);
+      return;
+    }
     (store === "session" ? sessionStorage : localStorage).setItem(key, value);
   } catch {
     // ignore
@@ -99,6 +108,10 @@ function markSeen(ad: Ad) {
 
 export function AdsHost() {
   const pathname = usePathname();
+  const consent = useConsent();
+  // null = not chosen yet, undefined = still loading. No ad is shown over the cookie banner.
+  const decided = !!consent;
+  const adsAllowed = consent?.ads === true;
   const [ad, setAd] = useState<Ad | null>(null);
   const showing = useRef(false);
   const close = useCallback(() => {
@@ -107,6 +120,8 @@ export function AdsHost() {
   }, []);
 
   useEffect(() => {
+    if (!decided) return;
+    persistLocal = adsAllowed;
     const page = pathname === "/" ? "home" : pathname.startsWith("/game/") ? "game" : "other";
     const mobile = window.matchMedia("(max-width: 1023px)").matches;
     // Test mode: open any page with ?adtest=1 to skip the "already seen", gap and delay rules.
@@ -162,7 +177,7 @@ export function AdsHost() {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [pathname]);
+  }, [pathname, decided, adsAllowed]);
 
   if (!ad) return null;
   return <AdView key={ad.id} ad={ad} onClose={close} />;

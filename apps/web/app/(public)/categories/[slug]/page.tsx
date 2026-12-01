@@ -92,7 +92,7 @@ export default function CategoryDetailPage({
   searchParams: SearchParams;
 }) {
   return (
-    <main className="rounded-2xl bg-black p-4 text-white md:p-6">
+    <main className="p-4 md:p-6">
       <Suspense fallback={<ListSkeleton />}>
         <Content params={params} searchParams={searchParams} />
       </Suspense>
@@ -147,23 +147,23 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
       <div>
         <Link
           href="/categories"
-          className="mb-3 inline-flex h-9 items-center gap-1.5 rounded-lg pr-2 text-sm text-neutral-400 transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-[#0000FF]"
+          className="mb-3 inline-flex h-9 items-center gap-1.5 rounded-lg pr-2 text-sm text-muted transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-[#0000FF]"
         >
           <ArrowLeft size={16} aria-hidden="true" />
           <span className="sm:hidden">Back</span>
           <span className="max-sm:hidden">Categories</span>
         </Link>
         <nav aria-label="Breadcrumb">
-          <ol className="flex flex-wrap items-center gap-2 text-sm text-neutral-400">
+          <ol className="flex flex-wrap items-center gap-2 text-sm text-muted">
             {crumbs.map((crumb, index) => (
               <li key={crumb.href} className="flex items-center gap-2">
                 {index > 0 ? <span aria-hidden="true">&rsaquo;</span> : null}
                 {index < crumbs.length - 1 ? (
-                  <Link href={crumb.href} className="hover:text-white">
+                  <Link href={crumb.href} className="hover:text-foreground">
                     {crumb.name}
                   </Link>
                 ) : (
-                  <span aria-current="page" className="text-white">
+                  <span aria-current="page" className="text-foreground">
                     {crumb.name}
                   </span>
                 )}
@@ -205,15 +205,15 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
           ) : null}
         </div>
         {result && total === 0 ? null : (
-          <p className="mt-2 max-w-2xl text-sm text-neutral-400">{description}</p>
+          <p className="mt-2 max-w-2xl text-sm text-muted">{description}</p>
         )}
       </div>
 
       {!result ? (
-        <p className="text-neutral-400">{t("games.error")}</p>
+        <p className="text-muted">{t("games.error")}</p>
       ) : games.length === 0 ? (
         <div className="flex flex-col items-center gap-4 py-12 text-center">
-          <Gamepad2 size={40} strokeWidth={1.5} aria-hidden="true" className="text-neutral-600" />
+          <Gamepad2 size={40} strokeWidth={1.5} aria-hidden="true" className="text-muted" />
           <p className="text-lg font-semibold">No games here yet</p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link
@@ -224,7 +224,7 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
             </Link>
             <Link
               href="/categories"
-              className="inline-flex h-10 items-center rounded-lg border border-white/20 px-4 text-sm font-medium transition-colors hover:border-[#0000FF] focus-visible:outline-2 focus-visible:outline-[#0000FF]"
+              className="inline-flex h-10 items-center rounded-lg border border-border px-4 text-sm font-medium transition-colors hover:border-[#0000FF] focus-visible:outline-2 focus-visible:outline-[#0000FF]"
             >
               Back to categories
             </Link>
@@ -259,7 +259,7 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
               <li key={tile.slug}>
                 <Link
                   href={tile.href}
-                  className="inline-flex h-8 items-center rounded-full border border-white/10 px-3 text-xs transition-colors hover:border-[#0000FF]"
+                  className="inline-flex h-8 items-center rounded-full border border-border px-3 text-xs transition-colors hover:border-[#0000FF]"
                 >
                   {tile.name}
                 </Link>

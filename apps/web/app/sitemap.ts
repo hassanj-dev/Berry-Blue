@@ -15,6 +15,7 @@ const staticPaths = [
   "/about",
   "/contact",
   "/privacy-policy",
+  "/cookie-policy",
   "/terms-of-service",
 ];
 

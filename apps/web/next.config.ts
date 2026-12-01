@@ -1,5 +1,27 @@
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV !== "production";
+
+// Test mode (Report-Only): the browser console lists what would be blocked, nothing is blocked.
+// This list is NOT enforced on purpose: Google AdSense does not publish a domain list and only
+// supports a strict nonce-based policy, so enforcing a domain list would break the ads.
+// frame-src allows any https page because games come from several providers.
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://*.supabase.co https://*.sentry.io",
+  "frame-src 'self' https:",
+  "media-src 'self' blob: https:",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join("; ");
+
 const nextConfig: NextConfig = {
   images: {
     // 85 is used by the game cards (sharper than the default 75).
@@ -23,6 +45,27 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      {
+        // Safe set for every page.
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+          },
+          { key: "Content-Security-Policy-Report-Only", value: csp },
+          // Always enforced. None of these limit scripts, so ads and games keep working:
+          // only we may frame BerryBlue pages, no plugins (<object>), and <base> cannot be hijacked.
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+          },
+        ],
+      },
       {
         // Thumbnails ke naam hash wale nahi, is liye 1 din (purani copy dikha kar naya background mein).
         source: "/thumbs/:path*",

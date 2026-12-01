@@ -103,7 +103,6 @@ export function GamePlayer({
 
   return (
     <div>
-      {notice}
       <div
         ref={boxRef}
         className={cn(
@@ -195,6 +194,7 @@ export function GamePlayer({
           </div>
         </div>
       </div>
+      {notice}
     </div>
   );
 }

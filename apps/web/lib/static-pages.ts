@@ -111,7 +111,7 @@ export const privacy: LegalPage = {
       blocks: [
         {
           type: "paragraph",
-          text: "We use essential cookies for core functionality, analytics cookies to understand how the site is used, and advertising cookies supplied by our advertising partners. You can control cookies through your browser settings. Disabling some cookies may affect certain features.",
+          text: "We use essential cookies for core functionality, analytics cookies to understand how the site is used, and advertising cookies supplied by our advertising partners. You can control cookies through your browser settings. Disabling some cookies may affect certain features. See our Cookie Policy for the full list and how to change your choice.",
         },
       ],
     },
@@ -316,6 +316,85 @@ export const terms: LegalPage = {
       blocks: [
         { type: "address", lines: ["support@berryblue.online", "https://berryblue.online"] },
       ],
+    },
+  ],
+};
+export const cookies: LegalPage = {
+  title: "Cookie Policy",
+  effective: "November 29, 2026",
+  updated: "November 29, 2026",
+  intro:
+    "This policy explains how BerryBlue uses cookies and similar technologies such as local storage on your device, and how you can control them. It should be read together with our Privacy Policy.",
+  sections: [
+    {
+      heading: "What These Technologies Are",
+      blocks: [
+        {
+          type: "paragraph",
+          text: "Cookies and local storage are small pieces of data saved in your browser. They let a website remember your choices and, in some cases, understand how it is used.",
+        },
+      ],
+    },
+    {
+      heading: "Essential Storage",
+      blocks: [
+        {
+          type: "paragraph",
+          text: "These are needed for features you ask for. They do not need your consent and are not used for tracking.",
+        },
+        {
+          type: "list",
+          items: [
+            "Theme: your light or dark choice",
+            "Favorites and Recently Played: game lists saved on your device",
+            "Votes: which games you have already voted on",
+            "Low Internet Mode: your data-saving setting",
+            "Play counting: a short-lived session flag so one visit counts as one play",
+            "Offline and install support: files saved by our service worker for the app experience",
+            "Your cookie choice: so we do not ask you again on every visit",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Advertising",
+      blocks: [
+        {
+          type: "paragraph",
+          text: "BerryBlue shows promotional pop-ups and notifications. If you allow advertising storage, we remember on your device which ads you have already seen so they are not repeated too often. If you reject it, this is kept only until you close the page. Third-party advertising partners, if enabled, will load only after you allow advertising.",
+        },
+      ],
+    },
+    {
+      heading: "Analytics",
+      blocks: [
+        {
+          type: "paragraph",
+          text: "If we use analytics tools to measure traffic and performance, they load only after you allow analytics.",
+        },
+      ],
+    },
+    {
+      heading: "Third-Party Games",
+      blocks: [
+        {
+          type: "paragraph",
+          text: "Games run inside frames supplied by third-party providers. These providers may use their own cookies or similar technologies, which we do not control. Please see their privacy policies.",
+        },
+      ],
+    },
+    {
+      heading: "Managing Your Choices",
+      blocks: [
+        {
+          type: "paragraph",
+          text: 'You can change your choice at any time with the "Cookie settings" link in the footer. You can also delete stored data or block cookies in your browser settings. Doing so may reset your favorites and preferences.',
+        },
+      ],
+    },
+    {
+      heading: "Contact",
+      blocks: [{ type: "address", lines: ["BerryBlue", "privacy@berryblue.online"] }],
     },
   ],
 };

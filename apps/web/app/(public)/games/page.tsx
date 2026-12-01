@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Fragment, Suspense } from "react";
+import { AdSlot } from "@/components/ads/AdSlot";
 import { GameCard, GameCardSkeleton } from "@/components/game/GameCard";
 import { GamesFilterBar, SortMenu } from "@/components/game/GamesFilterBar";
 import { Pagination } from "@/components/game/Pagination";
@@ -13,6 +14,9 @@ import { getTags } from "@/lib/tags";
 export const metadata: Metadata = {
   title: t("games.title"),
 };
+
+// One ad row after every 12 games.
+const FEED_EVERY = 12;
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
@@ -107,9 +111,15 @@ function ResultsBody({
           </div>
           <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {result.games.map((game, index) => (
-              <li key={game.id}>
-                <GameCard game={game} priority={index < 4} />
-              </li>
+              <Fragment key={game.id}>
+                <li>
+                  <GameCard game={game} priority={index < 4} />
+                </li>
+                {/* Never the last row: the pagination buttons come right after the grid. */}
+                {(index + 1) % FEED_EVERY === 0 && index + 1 < result.games.length ? (
+                  <AdSlot zone="feed" inList />
+                ) : null}
+              </Fragment>
             ))}
           </ul>
           <Pagination sort={sort} filters={filters} page={page} pageCount={result.pageCount} />

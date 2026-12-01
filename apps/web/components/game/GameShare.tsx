@@ -181,16 +181,16 @@ export function GameDesktopNotice() {
   return (
     <div
       role="note"
-      className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border-strong bg-surface px-4 py-3 text-sm"
+      className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs"
     >
-      <Smartphone {...iconProps} className="shrink-0 text-muted" aria-hidden="true" />
-      <p className="min-w-0 flex-1">{t("game.touchOnlyNotice")}</p>
+      <Smartphone size={14} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden="true" />
+      <p className="min-w-0 flex-1 text-muted">{t("game.touchOnlyNotice")}</p>
       <button
         type="button"
         onClick={openPopup}
-        className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
+        className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
       >
-        <QrCode size={16} strokeWidth={1.5} aria-hidden="true" />
+        <QrCode size={14} strokeWidth={1.5} aria-hidden="true" />
         {t("game.playOnPhone")}
       </button>
       {dialog}

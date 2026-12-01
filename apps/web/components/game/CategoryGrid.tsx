@@ -58,9 +58,9 @@ export function CategoryGrid({
         <Link
           href={tile.href}
           title={tile.name}
-          className="group block h-full rounded-xl border border-white/10 p-1.5 transition duration-200 hover:-translate-y-0.5 hover:border-[#0000FF] focus-visible:outline-2 focus-visible:outline-[#0000FF] motion-reduce:transform-none"
+          className="group block h-full rounded-xl border border-border p-1.5 transition duration-200 hover:-translate-y-0.5 hover:border-[#0000FF] focus-visible:outline-2 focus-visible:outline-[#0000FF] motion-reduce:transform-none"
         >
-          <span className="relative block aspect-[4/3] overflow-hidden rounded-lg bg-neutral-900">
+          <span className="relative block aspect-[4/3] overflow-hidden rounded-lg bg-foreground/10">
             {tile.imageUrl && optimized ? (
               <Image
                 src={tile.imageUrl}
@@ -79,19 +79,14 @@ export function CategoryGrid({
                 className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
               />
             ) : (
-              <span className="grid size-full place-items-center text-neutral-600">
+              <span className="grid size-full place-items-center text-muted">
                 <Gamepad2 size={28} strokeWidth={1.5} aria-hidden="true" />
               </span>
             )}
           </span>
-          <span className="mt-2 block truncate px-0.5 text-sm font-semibold text-white">
+          <span className="mt-2 block truncate px-0.5 pb-0.5 text-sm font-semibold text-foreground">
             {title}
           </span>
-          {tile.gameCount !== null ? (
-            <span className="block px-0.5 pb-0.5 text-xs text-neutral-400">
-              {tile.gameCount} {tile.gameCount === 1 ? "game" : "games"}
-            </span>
-          ) : null}
         </Link>
       </li>,
     ];
@@ -104,7 +99,7 @@ export function CategoryGrid({
           size={18}
           strokeWidth={1.75}
           aria-hidden="true"
-          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400"
+          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
         />
         <input
           type="search"
@@ -113,18 +108,18 @@ export function CategoryGrid({
           placeholder="Search categories, e.g. animal, 3D, cooking"
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          className="h-11 w-full rounded-xl border border-white/10 bg-neutral-950 pl-11 pr-4 text-sm text-white placeholder:text-neutral-500 focus:border-[#0000FF] focus:outline-none focus:ring-1 focus:ring-[#0000FF]"
+          className="h-11 w-full rounded-xl border border-border bg-surface pl-11 pr-4 text-sm text-foreground placeholder:text-muted focus:border-[#0000FF] focus:outline-none focus:ring-1 focus:ring-[#0000FF]"
         />
       </div>
 
-      <p className="text-sm text-neutral-400" aria-live="polite">
+      <p className="text-sm text-muted" aria-live="polite">
         {searching
           ? `${matches.length} ${matches.length === 1 ? "category" : "categories"} found`
           : `${tiles.length} categories`}
       </p>
 
       {cards.length === 0 ? (
-        <p className="text-neutral-400">No category matches your search.</p>
+        <p className="text-muted">No category matches your search.</p>
       ) : (
         <ul className={gridClass}>{cards}</ul>
       )}

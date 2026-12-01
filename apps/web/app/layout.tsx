@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Rubik } from "next/font/google";
+import { CookieConsent } from "@/components/layout/CookieConsent";
 import { ServiceWorkerRegister } from "@/components/layout/ServiceWorkerRegister";
 import { siteConfig } from "@/lib/site";
 import { themeInitScript } from "@/lib/theme-script";
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         {children}
         <ServiceWorkerRegister />
+        <CookieConsent />
       </body>
     </html>
   );

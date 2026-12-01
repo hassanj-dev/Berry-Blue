@@ -85,6 +85,13 @@ type Props = {
 const DESKTOP = "(min-width: 1024px)";
 const DEFAULT_POPULAR = ["action", "racing", "puzzle", "shooting", "sports"];
 
+// Hover timing. A short wait before opening stops the panel from flashing when the mouse only
+// passes over the button. A longer wait before closing lets the mouse cross small gaps.
+const OPEN_DELAY = 100;
+const CLOSE_DELAY = 400;
+// How many extra categories the small desktop panel shows. The phone sheet shows all of them.
+const FLYOUT_MORE = 10;
+
 const ICONS: Record<string, LucideIcon> = {
   action: Flame,
   adventure: Compass,
@@ -183,6 +190,7 @@ export function AllCategoriesMenu({
   const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  const openTimer = useRef<number | undefined>(undefined);
   // Set when the keyboard or typing is in use, so moving the mouse away does not close the panel.
   const pinned = useRef(false);
 
@@ -194,6 +202,7 @@ export function AllCategoriesMenu({
 
   const close = useCallback(() => {
     window.clearTimeout(timer.current);
+    window.clearTimeout(openTimer.current);
     pinned.current = false;
     setView(null);
     setQuery("");
@@ -205,7 +214,7 @@ export function AllCategoriesMenu({
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
       if (!pinned.current) close();
-    }, 150);
+    }, CLOSE_DELAY);
   }, [close]);
 
   const openFlyout = useCallback(() => {
@@ -214,7 +223,7 @@ export function AllCategoriesMenu({
     if (!element || !window.matchMedia(DESKTOP).matches) return;
 
     const rect = element.getBoundingClientRect();
-    const top = Math.max(8, Math.min(rect.top - 8, window.innerHeight - 400));
+    const top = Math.max(8, Math.min(rect.top - 8, window.innerHeight - 380));
     setView((current) =>
       current?.kind === "flyout"
         ? current
@@ -222,16 +231,45 @@ export function AllCategoriesMenu({
             kind: "flyout",
             left: rect.right,
             top,
-            maxHeight: Math.min(576, window.innerHeight - top - 16),
+            maxHeight: Math.min(480, window.innerHeight - top - 16),
           },
     );
   }, []);
 
-  useEffect(() => {
-    close();
-  }, [pathname, close]);
+  const openSoon = useCallback(() => {
+    window.clearTimeout(timer.current);
+    window.clearTimeout(openTimer.current);
+    openTimer.current = window.setTimeout(openFlyout, OPEN_DELAY);
+  }, [openFlyout]);
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const leaveItem = useCallback(() => {
+    window.clearTimeout(openTimer.current);
+    closeSoon();
+  }, [closeSoon]);
+
+  // Close the menu when the page changes. State is adjusted while rendering (not in an effect),
+  // which is the pattern React recommends for "reset state when a value changes".
+  const [lastPath, setLastPath] = useState(pathname);
+  if (lastPath !== pathname) {
+    setLastPath(pathname);
+    setView(null);
+    setQuery("");
+  }
+
+  // Refs cannot be touched during render, so they are reset here. No setState in this effect.
+  useEffect(() => {
+    window.clearTimeout(timer.current);
+    window.clearTimeout(openTimer.current);
+    pinned.current = false;
+  }, [pathname]);
+
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      window.clearTimeout(openTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (isSheet) panelRef.current?.focus({ preventScroll: true });
@@ -282,10 +320,18 @@ export function AllCategoriesMenu({
     return found ? [found] : [];
   });
 
+  // The small desktop panel: the biggest categories that are not already shown as chips.
+  const popularHrefs = new Set(popular.map((item) => item.href));
+  const more = items
+    .filter((item) => !popularHrefs.has(item.href))
+    .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
+    .slice(0, FLYOUT_MORE);
+
   const needle = showSearch ? query.trim().toLowerCase() : "";
   const filtered = needle
     ? items.filter((item) => shortName(item.name).toLowerCase().includes(needle))
     : items;
+  const shown = needle || isSheet ? filtered : more;
 
   const links = () =>
     Array.from(panelRef.current?.querySelectorAll<HTMLAnchorElement>("a[data-cat]") ?? []);
@@ -343,12 +389,12 @@ export function AllCategoriesMenu({
         "flex flex-col bg-surface outline-none",
         isSheet
           ? "h-full w-full pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
-          : "w-[min(52rem,calc(100vw-9rem))] overflow-hidden rounded-3xl border border-border shadow-2xl shadow-black/30",
+          : "w-[min(26rem,calc(100vw-9rem))] overflow-hidden rounded-2xl border border-border shadow-xl shadow-black/20",
       )}
     >
-      <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-3 pt-5">
+      <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 pt-4">
         <div>
-          <p className="text-lg font-semibold tracking-tight">All categories</p>
+          <p className="text-base font-semibold tracking-tight">All categories</p>
           <p className="text-xs text-muted">{items.length} categories</p>
         </div>
         {isSheet ? (
@@ -364,11 +410,11 @@ export function AllCategoriesMenu({
       </div>
 
       {showSearch ? (
-        <div className="relative shrink-0 px-5 pb-3">
+        <div className="relative shrink-0 px-4 pb-3">
           <Search
             size={16}
             aria-hidden="true"
-            className="pointer-events-none absolute left-9 top-3 text-muted"
+            className="pointer-events-none absolute left-8 top-3 text-muted"
           />
           <input
             type="search"
@@ -395,13 +441,11 @@ export function AllCategoriesMenu({
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3">
         {!needle && popular.length > 0 ? (
-          <section aria-label="Popular categories" className="pb-4">
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
-              Popular
-            </p>
-            <ul className="flex flex-wrap gap-2">
+          <section aria-label="Popular categories" className="pb-3">
+            <p className="mb-2 text-xs font-medium text-muted">Popular</p>
+            <ul className="flex flex-wrap gap-1.5">
               {popular.map((item) => {
                 const Icon = iconFor(item);
                 return (
@@ -410,7 +454,7 @@ export function AllCategoriesMenu({
                       href={item.href}
                       prefetch={false}
                       onClick={close}
-                      className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-foreground/5 px-3.5 text-xs font-medium transition hover:bg-foreground/10"
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-medium transition hover:border-brand hover:text-brand"
                     >
                       <Icon size={14} aria-hidden="true" className="text-muted" />
                       {shortName(item.name)}
@@ -423,19 +467,14 @@ export function AllCategoriesMenu({
         ) : null}
 
         {!needle ? (
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted">
-            Browse
-          </p>
+          <p className="mb-1 text-xs font-medium text-muted">{isSheet ? "Browse" : "More"}</p>
         ) : null}
 
-        {filtered.length === 0 ? (
+        {shown.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted">No category found.</p>
         ) : (
-          <ul
-            ref={listRef}
-            className="grid grid-cols-2 gap-2 lg:grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))]"
-          >
-            {filtered.map((item) => {
+          <ul ref={listRef} className="grid grid-cols-2 gap-x-1 md:grid-cols-3 lg:grid-cols-2">
+            {shown.map((item) => {
               const Icon = iconFor(item);
               return (
                 <li key={item.href}>
@@ -445,16 +484,19 @@ export function AllCategoriesMenu({
                     data-cat
                     title={item.name}
                     onClick={close}
-                    className="group flex h-full items-center gap-3 rounded-2xl border border-transparent bg-foreground/[0.04] p-2.5 transition duration-200 hover:bg-foreground/[0.08] focus-visible:outline-2 focus-visible:outline-brand"
+                    className="group flex min-h-10 items-center gap-2.5 rounded-lg px-2 py-1.5 transition hover:bg-foreground/5 focus-visible:outline-2 focus-visible:outline-brand"
                   >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-foreground/5 text-muted transition-colors group-hover:text-brand">
-                      <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
-                    </span>
+                    <Icon
+                      size={18}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                      className="shrink-0 text-muted transition-colors group-hover:text-brand"
+                    />
                     <span className="min-w-0">
-                      <span className="block break-words text-sm font-medium leading-snug">
+                      <span className="block break-words text-sm leading-snug">
                         {shortName(item.name)}
                       </span>
-                      {item.count !== undefined ? (
+                      {isSheet && item.count !== undefined ? (
                         <span className="block text-xs text-muted">
                           {compact.format(item.count)} games
                         </span>
@@ -468,13 +510,13 @@ export function AllCategoriesMenu({
         )}
       </div>
 
-      <div className="flex shrink-0 justify-center border-t border-border px-4 py-2">
+      <div className="shrink-0 border-t border-border p-2">
         <Link
           href={browseHref}
           onClick={close}
-          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0000FF] px-5 text-sm font-medium text-white transition hover:brightness-125 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0000FF]"
+          className="flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-medium text-brand transition hover:bg-brand/10 focus-visible:outline-2 focus-visible:outline-brand"
         >
-          Browse all categories
+          Browse all {items.length} categories
           <ArrowRight size={14} aria-hidden="true" />
         </Link>
       </div>
@@ -484,8 +526,8 @@ export function AllCategoriesMenu({
   return (
     <li
       ref={itemRef}
-      onMouseEnter={openFlyout}
-      onMouseLeave={closeSoon}
+      onMouseEnter={openSoon}
+      onMouseLeave={leaveItem}
       onClickCapture={onItemClickCapture}
       onKeyDown={onItemKeyDown}
     >

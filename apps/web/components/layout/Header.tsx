@@ -14,7 +14,7 @@ import { t } from "@/i18n";
 export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-2 md:gap-y-3 md:px-6 md:py-3 lg:h-[60px] lg:flex-nowrap lg:py-0">
+      <div className="relative flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-2 md:gap-y-3 md:px-6 md:py-3 lg:h-[60px] lg:flex-nowrap lg:py-0">
         <Tip label={t("nav.menu")} align="start" className="order-1">
           <MenuButton label={t("nav.menu")} />
         </Tip>
@@ -24,7 +24,7 @@ export function Header() {
           <SearchBox />
         </HeaderSearch>
 
-        <div className="order-2 flex items-center gap-1 md:ml-auto lg:order-3 lg:ml-0">
+        <div className="order-2 flex items-center gap-1 md:ml-auto lg:order-3 lg:ml-auto">
           <Tip label="Low internet mode">
             <LowInternetToggle />
           </Tip>

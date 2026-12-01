@@ -38,7 +38,8 @@ export function HeaderSearch({ label, children }: { label: string; children: Rea
       <div
         ref={boxRef}
         className={
-          "order-3 w-full lg:order-2 lg:ml-auto lg:w-[260px] " + (open ? "" : "max-md:hidden")
+          "order-3 w-full lg:absolute lg:left-1/2 lg:top-1/2 lg:order-2 lg:w-[min(640px,calc(100%-400px))] lg:-translate-x-1/2 lg:-translate-y-1/2 " +
+          (open ? "" : "max-md:hidden")
         }
       >
         {children}

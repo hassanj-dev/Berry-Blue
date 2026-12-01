@@ -1,32 +1,22 @@
-import { LayoutGrid, Shapes } from "lucide-react";
+import { LayoutGrid } from "lucide-react";
+import { Gamepad2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { categoryIcons } from "@/components/layout/category-icons";
 import { SectionFrame } from "@/components/home/HomeSection";
-import { getCategories } from "@/lib/games";
+import { getCategoryTiles } from "@/lib/category-tiles";
 
-// The home page shows this many; "View all" opens the games page, where every category is listed.
+// Home page par itni categories dikhti hain. "View all" /categories par jata hai.
 const MAX_CATEGORIES = 8;
 
-// Small demo pictures (public/categories/<slug>.svg). To use a real picture, put a square image in
-// public/categories (for example racing.webp, about 160 x 160) and change the path here.
-// A category without a picture gets its icon.
-const CATEGORY_IMAGES: Record<string, string> = {
-  action: "/categories/action.svg",
-  adventure: "/categories/adventure.svg",
-  arcade: "/categories/arcade.svg",
-  beauty: "/categories/beauty.svg",
-  casual: "/categories/casual.svg",
-  multiplayer: "/categories/multiplayer.svg",
-  puzzle: "/categories/puzzle.svg",
-  racing: "/categories/racing.svg",
-  sports: "/categories/sports.svg",
-  strategy: "/categories/strategy.svg",
-};
-
 export async function CategoriesSection() {
-  const categories = (await getCategories()).slice(0, MAX_CATEGORIES);
-  if (categories.length === 0) return null;
+  // Same data jo /categories page use karta hai: admin ki image + games count.
+  // Khali categories hidden, sab se ziada games wali pehle (/categories page jaisa order).
+  const tiles = (await getCategoryTiles())
+    .filter((tile) => tile.gameCount !== 0)
+    .sort((a, b) => (b.gameCount ?? 0) - (a.gameCount ?? 0))
+    .slice(0, MAX_CATEGORIES);
+
+  if (tiles.length === 0) return null;
 
   return (
     <SectionFrame
@@ -34,38 +24,50 @@ export async function CategoriesSection() {
       title="All categories"
       icon={LayoutGrid}
       iconClass="text-muted"
-      href="/games"
+      href="/categories"
     >
-      <ul className="scroll-row -mx-4 flex scroll-px-4 snap-x gap-2.5 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:scroll-px-0 md:grid-cols-4 md:gap-3 md:overflow-visible md:px-0 md:pb-0">
-        {categories.map((category) => {
-          const image = CATEGORY_IMAGES[category.slug];
-          const CategoryIcon = categoryIcons[category.slug] ?? Shapes;
+      {/* Phone: side-ways carousel. Tablet: 4 columns. Desktop: 8 in one row. */}
+      <ul className="scroll-row -mx-4 flex scroll-px-4 snap-x gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:scroll-px-0 md:grid-cols-4 md:overflow-visible md:px-0 md:pb-0 lg:grid-cols-8">
+        {tiles.map((tile) => {
+          const title = tile.name.replace(/\s+games?$/i, "") || tile.name;
+          // Local aur Supabase images Next.js resize karta hai, baqi hosts normal <img> se.
+          const optimized =
+            tile.imageUrl?.startsWith("/") ||
+            tile.imageUrl?.includes(".supabase.co/storage/v1/object/public/");
 
           return (
-            <li key={category.id} className="w-40 shrink-0 snap-start md:w-auto">
+            <li key={tile.href} className="w-36 shrink-0 snap-start md:w-auto">
               <Link
-                href={"/categories/" + category.slug}
-                className="flex h-14 items-center gap-3 rounded-xl border border-border bg-surface p-2 pr-3 transition-colors hover:border-brand md:h-16"
+                href={tile.href}
+                title={tile.name}
+                className="group block h-full rounded-xl border border-border bg-surface p-1.5 transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#0000FF] focus-visible:outline-2 focus-visible:outline-[#0000FF] motion-reduce:transform-none"
               >
-                <span
-                  aria-hidden="true"
-                  className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-brand/15 text-brand md:size-12"
-                >
-                  {image ? (
+                <span className="relative block aspect-[4/3] overflow-hidden rounded-lg bg-neutral-900">
+                  {tile.imageUrl && optimized ? (
                     <Image
-                      src={image}
+                      src={tile.imageUrl}
                       alt=""
                       fill
-                      sizes="48px"
-                      unoptimized
-                      className="object-cover"
+                      sizes="(min-width: 1024px) 12vw, (min-width: 768px) 25vw, 144px"
+                      className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
+                    />
+                  ) : tile.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={tile.imageUrl}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 size-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none"
                     />
                   ) : (
-                    <CategoryIcon size={22} strokeWidth={1.75} />
+                    <span className="grid size-full place-items-center text-neutral-600">
+                      <Gamepad2 size={28} strokeWidth={1.5} aria-hidden="true" />
+                    </span>
                   )}
                 </span>
-                <span className="line-clamp-2 min-w-0 text-sm font-[500] leading-snug">
-                  {category.name}
+                <span className="mt-2 block truncate px-0.5 pb-1 text-sm font-semibold">
+                  {title}
                 </span>
               </Link>
             </li>

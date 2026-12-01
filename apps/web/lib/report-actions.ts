@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { allow } from "@/lib/rate-limit";
 import { createPublicClient } from "@/lib/supabase/public";
 import { createSecretClient } from "@/lib/supabase/secret";
 
@@ -14,6 +15,9 @@ const inputSchema = z.object({
 export async function reportGame(gameId: string, reason: string, details = ""): Promise<boolean> {
   const parsed = inputSchema.safeParse({ gameId, reason, details });
   if (!parsed.success) return false;
+
+  // At most 10 reports per hour from one visitor.
+  if (!(await allow("report", 10, 3600))) return false;
 
   try {
     const { data: game } = await createPublicClient()

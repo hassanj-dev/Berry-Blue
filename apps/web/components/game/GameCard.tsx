@@ -144,6 +144,10 @@ export function GameCard({ game, priority = false, sizes = CARD_SIZES, rank }: G
       />
       {game.previewUrl ? <CardPreview src={game.previewUrl} focusX={game.thumbFocusX} /> : null}
       <ThumbBlock title={game.title} className="absolute inset-0 text-5xl" />
+      <div
+        aria-hidden="true"
+        className="card-shade pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-black/75 via-black/30 to-transparent"
+      />
       {rank ? (
         medal ? (
           <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 z-10">
@@ -152,25 +156,7 @@ export function GameCard({ game, priority = false, sizes = CARD_SIZES, rank }: G
         ) : null
       ) : null}
       <FavoriteButton slug={game.slug} title={game.title} />
-      {hasStats ? (
-        <div
-          aria-hidden="true"
-          className="card-preview pointer-events-none absolute bottom-3 left-3 z-[2] md:bottom-4 md:left-4"
-        >
-          <p className="flex items-center gap-3 text-xs font-medium tabular-nums text-white">
-            <span className="flex items-center gap-1">
-              <PlayIcon size={12} />
-              {compact.format(game.playCount ?? 0)}
-            </span>
-            <span className="flex items-center gap-1">
-              <ThumbIcon size={12} />
-              {compact.format(game.likeCount ?? 0)}
-            </span>
-          </p>
-        </div>
-      ) : null}
-
-      <div className="z-[1] flex flex-col gap-1.5 bg-linear-to-t from-black/70 via-black/25 to-transparent p-3 pt-12 md:p-3.5 md:pt-12">
+      <div className="z-[1] flex flex-col gap-1.5 p-3 pt-12 md:p-3.5 md:pt-12">
         <div className="card-info flex flex-col gap-1.5">
           <h3 className="line-clamp-2 text-sm font-medium leading-snug text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.3)]">
             <Link
@@ -182,10 +168,24 @@ export function GameCard({ game, priority = false, sizes = CARD_SIZES, rank }: G
             </Link>
           </h3>
 
-          <div className="flex items-center gap-2">
-            <span className="min-w-0 truncate rounded-full bg-black/35 px-2.5 py-1 text-[11px] backdrop-blur-sm font-medium capitalize leading-none text-white">
+          <div className="flex items-center gap-1.5">
+            <span className="min-w-0 truncate rounded-full bg-black/35 px-2 py-1 text-[11px] backdrop-blur-sm font-medium capitalize leading-none text-white">
               {game.categorySlug}
             </span>
+            {hasStats ? (
+              <div aria-hidden="true" className="card-preview pointer-events-none shrink-0">
+                <p className="flex items-center gap-2 text-[11px] font-medium tabular-nums text-white">
+                  <span className="flex items-center gap-1">
+                    <PlayIcon size={11} />
+                    {compact.format(game.playCount ?? 0)}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <ThumbIcon size={11} />
+                    {compact.format(game.likeCount ?? 0)}
+                  </span>
+                </p>
+              </div>
+            ) : null}
             {hasStats ? (
               <span className="flex shrink-0 items-center gap-1 text-[10px] font-medium tabular-nums text-white sm:hidden">
                 <PlayIcon size={10} />

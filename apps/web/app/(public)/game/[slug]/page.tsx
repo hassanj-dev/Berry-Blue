@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { AdSlot } from "@/components/ads/AdSlot";
 import { actionButton } from "@/components/game/action-styles";
 import { DeviceIcon } from "@/components/game/DeviceIcon";
 import { FavoriteAction } from "@/components/game/FavoriteButton";
@@ -91,141 +92,163 @@ async function GameContent({ params }: { params: Params }) {
 
   if (!game) notFound();
 
-  const related = await getRelatedGames(game);
+  const related = await getRelatedGames(game, 16);
 
   // A game that is not made for desktop gets a notice and a QR button on desktop screens.
   const madeForDesktop = game.devices.includes("desktop");
 
   return (
-    <div className="flex flex-col gap-5 sm:gap-8 md:gap-10">
-      <JsonLd data={gameJsonLd(game)} />
-      <div className="flex items-center gap-3 md:-mb-5">
-        <Link
-          href="/games"
-          aria-label={t("game.backToGames")}
-          title={t("game.backToGames")}
-          className={actionButton + " shrink-0 !size-9"}
-        >
-          <ArrowLeft {...iconProps} size={18} aria-hidden="true" />
-        </Link>
-        <div className="min-w-0">
-          <h1 className="text-xl font-[600] max-sm:text-lg max-sm:leading-tight md:text-2xl">
-            {game.title}
-          </h1>
-          {/* Info row: like percentage and views. The category is a pill in the About section. */}
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-            <Suspense fallback={null}>
-              <GameRating gameId={game.id} className="font-medium" />
-            </Suspense>
-            <Suspense fallback={null}>
-              <PlayCount gameId={game.id} icon="eye" />
-            </Suspense>
-          </div>
-        </div>
-      </div>
-
-      <GamePlayer
-        gameId={game.id}
-        slug={game.slug}
-        title={game.title}
-        thumbnailUrl={game.thumbnailUrl}
-        embedUrl={game.embedUrl}
-        notice={madeForDesktop ? undefined : <GameDesktopNotice />}
-        stats={
-          <>
-            <Suspense fallback={null}>
-              <GameVotes gameId={game.id} />
-            </Suspense>
-          </>
-        }
-        actions={
-          <>
-            <FavoriteAction slug={game.slug} />
-          </>
-        }
-        meta={
-          <>
-            <ShareButton title={game.title} />
-            <GameReport gameId={game.id} />
-            <GameQr />
-          </>
-        }
-      />
-
-      <section aria-labelledby="about-heading" className="flex flex-col gap-3 sm:gap-4">
-        <h2 id="about-heading" className="text-base font-[600]">
-          {t("game.about")}
-        </h2>
-        {game.description && (
-          <p className="text-muted max-sm:text-[15px] max-sm:leading-relaxed">{game.description}</p>
-        )}
-
-        <ul className="flex flex-wrap gap-2">
-          <li>
-            <Link
-              href={"/categories/" + game.categorySlug}
-              className="inline-block rounded-full bg-brand/15 px-3 py-1 text-xs capitalize text-brand hover:bg-brand/25"
-            >
-              {game.categorySlug}
-            </Link>
-          </li>
-          {game.tags.map((tag) => (
-            <li key={tag}>
-              <Link
-                href={"/categories/" + encodeURIComponent(tag)}
-                className="inline-block rounded-full bg-foreground/10 px-3 py-1 text-xs text-foreground transition-colors hover:bg-foreground/20"
-              >
-                {tag}
-              </Link>
-            </li>
-          ))}
-        </ul>
-
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-muted">
-          <span className="text-sm">{t("game.devices")}</span>
-          <ul aria-label={t("game.devices")} className="flex flex-wrap gap-3">
-            {game.devices.map((device) => (
-              <li key={device} className="flex items-center gap-1.5 text-sm">
-                <DeviceIcon device={device} />
-                <span>{t(`devices.${device}`)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      {related.length > 0 && (
-        <section aria-labelledby="related-heading">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="related-heading" className="text-base font-[600]">
-              {t("game.related")}
-            </h2>
-            <div className="-mr-2 flex items-center gap-1">
-              <Link
-                href="/games"
-                rel="nofollow"
-                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-brand transition-colors hover:underline"
-              >
-                {t("home.viewAll")}
-              </Link>
-              {/* Phone only: desktop keeps its current layout. */}
-              <Link
-                href={"/categories/" + game.categorySlug}
-                className="inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-sm text-brand transition-colors hover:underline sm:hidden"
-              >
-                {t("game.seeAll")}
-                <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
-              </Link>
+    <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start xl:gap-6">
+      <div className="flex min-w-0 flex-col gap-5 sm:gap-8 md:gap-10">
+        <JsonLd data={gameJsonLd(game)} />
+        <div className="flex items-center gap-3 md:-mb-5">
+          <Link
+            href="/games"
+            aria-label={t("game.backToGames")}
+            title={t("game.backToGames")}
+            className={actionButton + " shrink-0 !size-9"}
+          >
+            <ArrowLeft {...iconProps} size={18} aria-hidden="true" />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="text-xl font-[600] max-sm:text-lg max-sm:leading-tight md:text-2xl">
+              {game.title}
+            </h1>
+            {/* Info row: like percentage and views. The category is a pill in the About section. */}
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+              <Suspense fallback={null}>
+                <GameRating gameId={game.id} className="font-medium" />
+              </Suspense>
+              <Suspense fallback={null}>
+                <PlayCount gameId={game.id} icon="eye" />
+              </Suspense>
             </div>
           </div>
-          <ul className="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:gap-4 md:grid-cols-4 md:gap-4 lg:grid-cols-5 xl:grid-cols-6 xl:gap-4">
-            {related.map((item) => (
-              <li key={item.id}>
-                <GameCard game={item} />
+        </div>
+
+        <GamePlayer
+          gameId={game.id}
+          slug={game.slug}
+          title={game.title}
+          thumbnailUrl={game.thumbnailUrl}
+          embedUrl={game.embedUrl}
+          notice={madeForDesktop ? undefined : <GameDesktopNotice />}
+          stats={
+            <>
+              <Suspense fallback={null}>
+                <GameVotes gameId={game.id} />
+              </Suspense>
+            </>
+          }
+          actions={
+            <>
+              <FavoriteAction slug={game.slug} />
+            </>
+          }
+          meta={
+            <>
+              <ShareButton title={game.title} />
+              <GameReport gameId={game.id} />
+              <GameQr />
+            </>
+          }
+        />
+
+        <section aria-labelledby="about-heading" className="flex flex-col gap-3 sm:gap-4">
+          <h2 id="about-heading" className="text-base font-[600]">
+            {t("game.about")}
+          </h2>
+          {game.description && (
+            <p className="text-muted max-sm:text-[15px] max-sm:leading-relaxed">
+              {game.description}
+            </p>
+          )}
+
+          <ul className="flex flex-wrap gap-2">
+            <li>
+              <Link
+                href={"/categories/" + game.categorySlug}
+                className="inline-block rounded-full bg-brand/15 px-3 py-1 text-xs capitalize text-brand hover:bg-brand/25"
+              >
+                {game.categorySlug}
+              </Link>
+            </li>
+            {game.tags.map((tag) => (
+              <li key={tag}>
+                <Link
+                  href={"/categories/" + encodeURIComponent(tag)}
+                  className="inline-block rounded-full bg-foreground/10 px-3 py-1 text-xs text-foreground transition-colors hover:bg-foreground/20"
+                >
+                  {tag}
+                </Link>
               </li>
             ))}
           </ul>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-muted">
+            <span className="text-sm">{t("game.devices")}</span>
+            <ul aria-label={t("game.devices")} className="flex flex-wrap gap-3">
+              {game.devices.map((device) => (
+                <li key={device} className="flex items-center gap-1.5 text-sm">
+                  <DeviceIcon device={device} />
+                  <span>{t(`devices.${device}`)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
+
+        {/* One ad, well below the player and its buttons (Google asks for 150px or more from the game). */}
+        <AdSlot zone="game-below" />
+
+        {related.length > 0 && (
+          <section aria-labelledby="related-heading" className="xl:hidden">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="related-heading" className="text-base font-[600]">
+                {t("game.related")}
+              </h2>
+              <div className="-mr-2 flex items-center gap-1">
+                <Link
+                  href="/games"
+                  rel="nofollow"
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-brand transition-colors hover:underline"
+                >
+                  {t("home.viewAll")}
+                </Link>
+                {/* Phone only: desktop keeps its current layout. */}
+                <Link
+                  href={"/categories/" + game.categorySlug}
+                  className="inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-sm text-brand transition-colors hover:underline sm:hidden"
+                >
+                  {t("game.seeAll")}
+                  <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+            <ul className="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:gap-4 md:grid-cols-4 md:gap-4 lg:grid-cols-5">
+              {related.slice(0, 5).map((item) => (
+                <li key={item.id}>
+                  <GameCard game={item} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+
+      {related.length > 0 && (
+        <aside aria-labelledby="play-next-heading" className="hidden xl:mt-[76px] xl:block">
+          <h2 id="play-next-heading" className="mb-3 text-base font-[600]">
+            You may also like
+          </h2>
+          <ul className="grid grid-cols-2 gap-3 [&_article]:aspect-[4/3] [&_article]:rounded-2xl [&_article]:shadow-md [&_article]:ring-1 [&_article]:ring-white/10 [&_article]:transition-all [&_article]:duration-200 [&_article:hover]:-translate-y-0.5 [&_article:hover]:shadow-xl [&_article:hover]:ring-white/30 [&_h3]:text-[13px] [&_h3]:font-semibold [&_h3]:leading-tight [&_article_span]:text-[10px]">
+            {related.slice(0, 16).map((item) => (
+              <li key={item.id}>
+                <GameCard game={item} sizes="165px" />
+              </li>
+            ))}
+          </ul>
+        </aside>
       )}
     </div>
   );

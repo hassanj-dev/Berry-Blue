@@ -1,9 +1,12 @@
 import type { MetadataRoute } from "next";
 import { getPosts } from "@/lib/blog";
 import { getGuides } from "@/lib/content";
-import { getCategories, getGamesPage } from "@/lib/games";
+import { getCategories, getSitemapGames } from "@/lib/games";
 import { siteConfig } from "@/lib/site";
 import { getTagCategories } from "@/lib/tag-categories";
+
+// A tag category with fewer games than this is a thin page, so it stays out of the sitemap.
+const MIN_TAG_GAMES = 4;
 
 const staticPaths = [
   "",
@@ -25,22 +28,30 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [posts, guides, games, tagCategories, categories] = await Promise.all([
     getPosts().catch(() => []),
     getGuides().catch(() => []),
-    getGamesPage("new", 1, {}, 1000).catch(() => null),
+    getSitemapGames(),
     getTagCategories().catch(() => []),
     getCategories(),
   ]);
 
-  const categorySlugs = new Set([...categories, ...tagCategories].map((category) => category.slug));
+  // Main categories, and tag categories with enough games. A slug in both is listed once.
+  const categorySlugs = new Set([
+    ...categories.map((category) => category.slug),
+    ...tagCategories
+      .filter((category) => category.gameCount >= MIN_TAG_GAMES)
+      .map((category) => category.slug),
+  ]);
 
   return [
-    ...staticPaths.map((path) => ({ url: `${base}${path}` })),
-    // Main categories, and tag categories that have games. A slug in both is listed once.
-    ...[...categorySlugs].map((slug) => ({ url: `${base}/categories/${slug}` })),
+    ...staticPaths.map((path) => ({ url: base + path })),
+    ...[...categorySlugs].map((slug) => ({ url: base + "/categories/" + slug })),
     ...posts.map((post) => ({
-      url: `${base}/blog/${post.slug}`,
+      url: base + "/blog/" + post.slug,
       lastModified: new Date(post.published_at),
     })),
-    ...guides.map((guide) => ({ url: `${base}/guides/${guide.slug}` })),
-    ...(games?.games ?? []).map((game) => ({ url: `${base}/game/${game.slug}` })),
+    ...guides.map((guide) => ({ url: base + "/guides/" + guide.slug })),
+    ...games.map((game) => ({
+      url: base + "/game/" + game.slug,
+      ...(game.createdAt ? { lastModified: new Date(game.createdAt) } : {}),
+    })),
   ];
 }

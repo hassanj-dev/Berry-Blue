@@ -1,7 +1,8 @@
-﻿import type { MetadataRoute } from "next";
+import type { MetadataRoute } from "next";
 import { siteConfig } from "@/lib/site";
 
 export default function robots(): MetadataRoute.Robots {
+  // Staging and preview: the whole site is closed.
   if (!siteConfig.indexable) {
     return { rules: { userAgent: "*", disallow: "/" } };
   }
@@ -25,6 +26,6 @@ export default function robots(): MetadataRoute.Robots {
         "/*?*category=",
       ],
     },
-    sitemap: `${siteConfig.url}/sitemap.xml`,
+    sitemap: siteConfig.url + "/sitemap.xml",
   };
 }

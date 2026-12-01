@@ -123,7 +123,7 @@ export function GamePlayer({
           <>
             <Image
               src={thumbnailUrl}
-              alt=""
+              alt={title}
               fill
               priority
               sizes="(min-width: 1152px) 1152px, 100vw"

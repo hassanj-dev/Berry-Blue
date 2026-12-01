@@ -8,7 +8,7 @@ import { GameCard, GameCardSkeleton } from "@/components/game/GameCard";
 import { Pagination } from "@/components/game/Pagination";
 import { JsonLd } from "@/components/site/JsonLd";
 import { t } from "@/i18n";
-import { getCategoryIntro } from "@/lib/category-intro";
+import { getCategoryContent, getCategoryIntro } from "@/lib/category-intro";
 import { getCategoryTiles } from "@/lib/category-tiles";
 import { cn } from "@/lib/cn";
 import { getCategoryBySlug, getGamesPage, type ListSort } from "@/lib/games";
@@ -46,7 +46,12 @@ async function findCategory(slug: string) {
   const main = await getCategoryBySlug(slug);
   if (main) {
     const name = /games?$/i.test(main.name) ? main.name : main.name + " games";
-    return { name, filters: { category: slug }, intro: getCategoryIntro(slug) };
+    return {
+      name,
+      filters: { category: slug },
+      intro: getCategoryIntro(slug),
+      content: getCategoryContent(slug),
+    };
   }
 
   const tag = await getTagCategory(slug);
@@ -54,7 +59,7 @@ async function findCategory(slug: string) {
     const result = await getGamesPage("popular", 1, { tag: slug }, PER_PAGE);
     if (result && result.total === 0) return null;
   }
-  return { name: tagDisplayName(slug, tag), filters: { tag: slug }, intro: null };
+  return { name: tagDisplayName(slug, tag), filters: { tag: slug }, intro: null, content: null };
 }
 
 export async function generateMetadata({
@@ -74,13 +79,17 @@ export async function generateMetadata({
   const description = category.intro ?? tagDescription(category.name, result?.total || null);
   // Sorted views point to the default order, so Google does not see three copies.
   const canonical = hrefOf(slug, "popular", page);
+  // Main categories are always indexable. A tag page with only a few games is thin.
+  const isMain = "category" in category.filters;
 
   return {
     title: { absolute: title },
     description,
     alternates: { canonical },
-    openGraph: { title, description, url: canonical },
-    ...(result?.total === 0 ? { robots: { index: false } } : {}),
+    openGraph: { type: "website", siteName: siteConfig.name, title, description, url: canonical },
+    ...(result?.total === 0 || (!isMain && (result?.total ?? 0) < 4)
+      ? { robots: { index: false } }
+      : {}),
   };
 }
 
@@ -131,6 +140,23 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
 
   return (
     <div className="flex flex-col gap-5">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          name: category.name,
+          url: siteConfig.url + "/categories/" + slug,
+          mainEntity: {
+            "@type": "ItemList",
+            itemListElement: games.map((game, index) => ({
+              "@type": "ListItem",
+              position: (page - 1) * PER_PAGE + index + 1,
+              url: siteConfig.url + "/game/" + game.slug,
+              name: game.title,
+            })),
+          },
+        }}
+      />
       <JsonLd
         data={{
           "@context": "https://schema.org",
@@ -248,6 +274,28 @@ async function Content({ params, searchParams }: { params: Params; searchParams:
           />
         </>
       )}
+
+      {category.content && page === 1 ? (
+        <section aria-labelledby="about-category" className="mt-4 max-w-3xl">
+          <h2 id="about-category" className="text-base font-semibold">
+            About {category.name}
+          </h2>
+          {category.content.body.map((paragraph) => (
+            <p key={paragraph} className="mt-3 text-sm text-muted">
+              {paragraph}
+            </p>
+          ))}
+          <h3 className="mt-5 text-sm font-semibold">FAQs</h3>
+          <dl className="mt-2 flex flex-col gap-3 text-sm">
+            {category.content.faqs.map((faq) => (
+              <div key={faq.q}>
+                <dt className="font-medium">{faq.q}</dt>
+                <dd className="text-muted">{faq.a}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
 
       {related.length > 0 ? (
         <section aria-labelledby="related-categories" className="mt-4">

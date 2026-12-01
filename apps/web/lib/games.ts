@@ -575,6 +575,49 @@ export async function searchGames(query: string, limit = LISTING_LIMIT): Promise
   }
 }
 
+// ---------- Sitemap ----------
+
+async function loadSitemapGames(): Promise<{ slug: string; createdAt: string | null }[]> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  cacheTag("games");
+
+  const supabase = createPublicClient();
+  const PAGE = 1000;
+  const out: { slug: string; createdAt: string | null }[] = [];
+
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await supabase
+      .from("games")
+      .select("slug, created_at")
+      .eq("is_published", true)
+      .order("id")
+      .range(from, from + PAGE - 1);
+
+    if (error) throw new Error("getSitemapGames failed: " + error.message);
+
+    const rows = (data ?? []) as { slug?: unknown; created_at?: unknown }[];
+    for (const row of rows) {
+      const slug = String(row.slug ?? "");
+      if (SLUG_PATTERN.test(slug)) {
+        out.push({ slug, createdAt: row.created_at ? String(row.created_at) : null });
+      }
+    }
+    if (rows.length < PAGE) break;
+  }
+
+  return out;
+}
+
+export async function getSitemapGames(): Promise<{ slug: string; createdAt: string | null }[]> {
+  try {
+    return await loadSitemapGames();
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
 // ---------- Games by slug (favorites, recently played) ----------
 
 // Returns the games in the order of the slugs. Unknown or unpublished slugs are dropped.

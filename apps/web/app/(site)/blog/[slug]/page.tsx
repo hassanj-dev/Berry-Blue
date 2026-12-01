@@ -67,6 +67,7 @@ async function Post({ params }: { params: Params }) {
             }}
           />
           <meta property="og:title" content={post.title} />
+          <meta name="twitter:title" content={post.title} />
           {post.excerpt && <meta property="og:description" content={post.excerpt} />}
           {post.cover_url && <meta property="og:image" content={post.cover_url} />}
 
@@ -88,7 +89,7 @@ async function Post({ params }: { params: Params }) {
             <div className="relative mt-10 aspect-[1200/630] w-full overflow-hidden rounded-2xl border border-border bg-surface">
               <Image
                 src={post.cover_url}
-                alt=""
+                alt={post.title}
                 fill
                 priority
                 sizes="(min-width: 768px) 720px, 100vw"

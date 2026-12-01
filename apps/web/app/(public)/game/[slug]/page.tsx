@@ -57,6 +57,35 @@ function gameJsonLd(game: Game): Record<string, unknown> {
   };
 }
 
+function breadcrumbJsonLd(game: Game): Record<string, unknown> {
+  const categoryName = game.categorySlug
+    ? game.categorySlug.charAt(0).toUpperCase() + game.categorySlug.slice(1)
+    : "";
+  const items = [
+    { name: "Home", url: siteConfig.url + "/" },
+    ...(game.categorySlug
+      ? [
+          {
+            name: categoryName + " games",
+            url: siteConfig.url + "/categories/" + game.categorySlug,
+          },
+        ]
+      : []),
+    { name: game.title, url: siteConfig.url + "/game/" + game.slug },
+  ];
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({
+      "@type": "ListItem",
+      position: index + 1,
+      name: item.name,
+      item: item.url,
+    })),
+  };
+}
+
 type Params = Promise<{ slug: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
@@ -64,12 +93,39 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
   try {
     const game = await getGameBySlug(slug);
-    if (!game) return { title: t("game.notFound") };
+    if (!game) return { title: t("game.notFound"), robots: { index: false } };
+
+    const path = "/game/" + game.slug;
+    // A custom metaTitle from the admin wins. Otherwise a search-friendly default.
+    const title = game.metaTitle || game.title + " - Play Free Online";
+    const description = (
+      game.metaDescription ||
+      game.description ||
+      "Play " +
+        game.title +
+        " online for free on " +
+        siteConfig.name +
+        ". No download, works on any device."
+    ).slice(0, 160);
 
     return {
-      title: game.metaTitle || game.title,
-      description: game.metaDescription || game.description || undefined,
-      alternates: { canonical: "/game/" + game.slug },
+      title,
+      description,
+      alternates: { canonical: path },
+      openGraph: {
+        type: "website",
+        siteName: siteConfig.name,
+        title,
+        description,
+        url: path,
+        ...(game.thumbnailUrl ? { images: [{ url: game.thumbnailUrl }] } : {}),
+      },
+      twitter: {
+        card: "summary_large_image",
+        title,
+        description,
+        ...(game.thumbnailUrl ? { images: [game.thumbnailUrl] } : {}),
+      },
     };
   } catch {
     return { title: "BerryBlue" };
@@ -98,160 +154,197 @@ async function GameContent({ params }: { params: Params }) {
   const madeForDesktop = game.devices.includes("desktop");
 
   return (
-    <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_312px] xl:items-start xl:gap-4">
-      <div className="flex min-w-0 flex-col gap-5 sm:gap-8 md:gap-10">
-        <JsonLd data={gameJsonLd(game)} />
-        <div className="flex items-center gap-3 md:-mb-5">
-          <Link
-            href="/games"
-            aria-label={t("game.backToGames")}
-            title={t("game.backToGames")}
-            className={actionButton + " shrink-0 !size-9"}
-          >
-            <ArrowLeft {...iconProps} size={18} aria-hidden="true" />
-          </Link>
-          <div className="min-w-0">
-            <h1 className="text-xl font-[600] max-sm:text-lg max-sm:leading-tight md:text-2xl">
+    <>
+      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted max-sm:hidden md:mb-4">
+        <ol className="flex flex-wrap items-center gap-2">
+          <li>
+            <Link href="/" className="hover:text-foreground">
+              Home
+            </Link>
+          </li>
+          <li aria-hidden="true">&rsaquo;</li>
+          <li>
+            <Link
+              href={"/categories/" + game.categorySlug}
+              className="capitalize hover:text-foreground"
+            >
+              {game.categorySlug}
+            </Link>
+          </li>
+          <li aria-hidden="true">&rsaquo;</li>
+          <li aria-current="page" className="text-foreground">
+            {game.title}
+          </li>
+        </ol>
+      </nav>
+      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_312px] xl:items-start xl:gap-4">
+        <div className="flex min-w-0 flex-col gap-5 sm:gap-8 md:gap-10">
+          <JsonLd data={gameJsonLd(game)} />
+          <JsonLd data={breadcrumbJsonLd(game)} />
+          <div className="sm:hidden">
+            <Link
+              href="/games"
+              aria-label={t("game.backToGames")}
+              title={t("game.backToGames")}
+              className={actionButton + " shrink-0 !size-9"}
+            >
+              <ArrowLeft {...iconProps} size={18} aria-hidden="true" />
+            </Link>
+          </div>
+
+          <GamePlayer
+            gameId={game.id}
+            slug={game.slug}
+            title={game.title}
+            thumbnailUrl={game.thumbnailUrl}
+            embedUrl={game.embedUrl}
+            notice={madeForDesktop ? undefined : <GameDesktopNotice />}
+            stats={
+              <>
+                <Suspense fallback={null}>
+                  <GameVotes gameId={game.id} />
+                </Suspense>
+              </>
+            }
+            actions={
+              <>
+                <FavoriteAction slug={game.slug} />
+              </>
+            }
+            meta={
+              <>
+                <ShareButton title={game.title} />
+                <GameReport gameId={game.id} />
+                <GameQr />
+              </>
+            }
+          />
+
+          {/* Game details card: title, stats, about, tags, devices. */}
+          <section aria-labelledby="game-title" className="md:-mt-4">
+            <h1
+              id="game-title"
+              className="text-2xl font-bold leading-tight tracking-tight md:text-3xl"
+            >
               {game.title}
             </h1>
-            {/* Info row: like percentage and views. The category is a pill in the About section. */}
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-              <Suspense fallback={null}>
-                <GameRating gameId={game.id} className="font-medium" />
-              </Suspense>
-              <Suspense fallback={null}>
-                <PlayCount gameId={game.id} icon="eye" />
-              </Suspense>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-foreground/10 px-3 py-1.5 empty:hidden">
+                <Suspense fallback={null}>
+                  <GameRating gameId={game.id} className="font-medium" />
+                </Suspense>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-foreground/10 px-3 py-1.5 text-muted empty:hidden">
+                <Suspense fallback={null}>
+                  <PlayCount gameId={game.id} icon="eye" />
+                </Suspense>
+              </span>
             </div>
-          </div>
+
+            <hr className="my-6 border-border" />
+
+            <h2 className="text-base font-semibold">{t("game.about")}</h2>
+            {game.description && (
+              <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted">
+                {game.description}
+              </p>
+            )}
+
+            <div className="mt-5">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Tags</h3>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                <li>
+                  <Link
+                    href={"/categories/" + game.categorySlug}
+                    className="inline-flex items-center rounded-full bg-brand/15 px-3.5 py-1.5 text-xs font-medium capitalize text-brand transition-colors hover:bg-brand/25"
+                  >
+                    {game.categorySlug}
+                  </Link>
+                </li>
+                {game.tags.map((tag) => (
+                  <li key={tag}>
+                    <Link
+                      href={"/categories/" + encodeURIComponent(tag)}
+                      className="inline-flex items-center rounded-full border border-border px-3.5 py-1.5 text-xs text-foreground transition-colors hover:bg-foreground/10"
+                    >
+                      {tag}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="mt-5">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">
+                {t("game.devices")}
+              </h3>
+              <ul aria-label={t("game.devices")} className="mt-2 flex flex-wrap gap-2">
+                {game.devices.map((device) => (
+                  <li
+                    key={device}
+                    className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-muted"
+                  >
+                    <DeviceIcon device={device} />
+                    <span>{t(`devices.${device}`)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+
+          {/* One ad, well below the player and its buttons (Google asks for 150px or more from the game). */}
+          <AdSlot zone="game-below" />
+
+          {related.length > 0 && (
+            <section aria-labelledby="related-heading" className="xl:hidden">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="related-heading" className="text-base font-[600]">
+                  {t("game.related")}
+                </h2>
+                <Link
+                  href={"/categories/" + game.categorySlug}
+                  className="group inline-flex shrink-0 items-center gap-0.5 text-sm font-medium text-brand transition-colors hover:text-brand/80"
+                >
+                  {t("home.viewAll")}
+                  <ChevronRight
+                    size={16}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                    className="transition-transform group-hover:translate-x-0.5"
+                  />
+                </Link>
+              </div>
+              <ul className="mt-3 grid grid-cols-3 gap-2 sm:mt-4 sm:gap-3 md:grid-cols-4 md:gap-4 lg:grid-cols-5 max-md:[&_h3]:text-xs max-md:[&_h3]:leading-tight">
+                {related.slice(0, 5).map((item) => (
+                  <li key={item.id}>
+                    <GameCard game={item} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
-        <GamePlayer
-          gameId={game.id}
-          slug={game.slug}
-          title={game.title}
-          thumbnailUrl={game.thumbnailUrl}
-          embedUrl={game.embedUrl}
-          notice={madeForDesktop ? undefined : <GameDesktopNotice />}
-          stats={
-            <>
-              <Suspense fallback={null}>
-                <GameVotes gameId={game.id} />
-              </Suspense>
-            </>
-          }
-          actions={
-            <>
-              <FavoriteAction slug={game.slug} />
-            </>
-          }
-          meta={
-            <>
-              <ShareButton title={game.title} />
-              <GameReport gameId={game.id} />
-              <GameQr />
-            </>
-          }
-        />
-
-        <section aria-labelledby="about-heading" className="flex flex-col gap-3 sm:gap-4">
-          <h2 id="about-heading" className="text-base font-[600]">
-            {t("game.about")}
-          </h2>
-          {game.description && (
-            <p className="text-muted max-sm:text-[15px] max-sm:leading-relaxed">
-              {game.description}
-            </p>
-          )}
-
-          <ul className="flex flex-wrap gap-2">
-            <li>
-              <Link
-                href={"/categories/" + game.categorySlug}
-                className="inline-block rounded-full bg-brand/15 px-3 py-1 text-xs capitalize text-brand hover:bg-brand/25"
-              >
-                {game.categorySlug}
-              </Link>
-            </li>
-            {game.tags.map((tag) => (
-              <li key={tag}>
-                <Link
-                  href={"/categories/" + encodeURIComponent(tag)}
-                  className="inline-block rounded-full bg-foreground/10 px-3 py-1 text-xs text-foreground transition-colors hover:bg-foreground/20"
-                >
-                  {tag}
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-muted">
-            <span className="text-sm">{t("game.devices")}</span>
-            <ul aria-label={t("game.devices")} className="flex flex-wrap gap-3">
-              {game.devices.map((device) => (
-                <li key={device} className="flex items-center gap-1.5 text-sm">
-                  <DeviceIcon device={device} />
-                  <span>{t(`devices.${device}`)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-
-        {/* One ad, well below the player and its buttons (Google asks for 150px or more from the game). */}
-        <AdSlot zone="game-below" />
-
         {related.length > 0 && (
-          <section aria-labelledby="related-heading" className="xl:hidden">
-            <div className="flex items-center justify-between gap-3">
-              <h2 id="related-heading" className="text-base font-[600]">
-                {t("game.related")}
-              </h2>
-              <Link
-                href={"/categories/" + game.categorySlug}
-                className="group inline-flex shrink-0 items-center gap-0.5 text-sm font-medium text-brand transition-colors hover:text-brand/80"
-              >
-                {t("home.viewAll")}
-                <ChevronRight
-                  size={16}
-                  strokeWidth={2}
-                  aria-hidden="true"
-                  className="transition-transform group-hover:translate-x-0.5"
-                />
-              </Link>
-            </div>
-            <ul className="mt-3 grid grid-cols-3 gap-2 sm:mt-4 sm:gap-3 md:grid-cols-4 md:gap-4 lg:grid-cols-5 max-md:[&_h3]:text-xs max-md:[&_h3]:leading-tight">
-              {related.slice(0, 5).map((item) => (
+          <aside aria-labelledby="play-next-heading" className="relative hidden xl:mt-0 xl:block">
+            <h2 id="play-next-heading" className="mb-3 text-base font-[600]">
+              You may also like
+            </h2>
+            <ul
+              className="grid gap-3 [&_article]:aspect-[7/8] [&_article]:rounded-2xl [&_article]:shadow-md [&_article]:ring-1 [&_article]:ring-white/10 [&_article]:transition-all [&_article]:duration-200 [&_article:hover]:-translate-y-0.5 [&_article:hover]:shadow-xl [&_article:hover]:ring-white/30 [&_h3]:text-[12px] [&_h3]:font-semibold [&_h3]:leading-tight [&_article_span]:text-[9px] [&_.card-info>div:last-child]:flex-nowrap [&_.card-info>div:last-child]:gap-1 [&_.card-preview_p]:text-[9px] [&_.card-preview_p]:gap-1 [&_.card-preview_svg]:size-[9px] [&_article_span.truncate]:shrink-0 [&_article_span.truncate]:px-1.5 [&_.card-info]:translate-y-1.5 [&_.card-info]:gap-1 [&_article_span.truncate]:bg-black/60 [&_article_span.truncate]:text-[9px] [&_article_span.truncate]:font-semibold [&_.card-shade]:h-3/4 [&_.card-shade]:from-black/80"
+              style={{ gridTemplateColumns: "repeat(2, 150px)" }}
+            >
+              {related.slice(0, 16).map((item) => (
                 <li key={item.id}>
-                  <GameCard game={item} />
+                  <GameCard game={item} sizes="165px" />
                 </li>
               ))}
             </ul>
-          </section>
+          </aside>
         )}
       </div>
-
-      {related.length > 0 && (
-        <aside
-          aria-labelledby="play-next-heading"
-          className="relative hidden xl:mt-[76px] xl:block"
-        >
-          <h2 id="play-next-heading" className="absolute -top-9 left-0 text-base font-[600]">
-            You may also like
-          </h2>
-          <ul
-            className="grid gap-3 [&_article]:aspect-[7/8] [&_article]:rounded-2xl [&_article]:shadow-md [&_article]:ring-1 [&_article]:ring-white/10 [&_article]:transition-all [&_article]:duration-200 [&_article:hover]:-translate-y-0.5 [&_article:hover]:shadow-xl [&_article:hover]:ring-white/30 [&_h3]:text-[12px] [&_h3]:font-semibold [&_h3]:leading-tight [&_article_span]:text-[9px] [&_.card-info>div:last-child]:flex-nowrap [&_.card-info>div:last-child]:gap-1 [&_.card-preview_p]:text-[9px] [&_.card-preview_p]:gap-1 [&_.card-preview_svg]:size-[9px] [&_article_span.truncate]:shrink-0 [&_article_span.truncate]:px-1.5 [&_.card-info]:translate-y-1.5 [&_.card-info]:gap-1 [&_article_span.truncate]:bg-black/60 [&_article_span.truncate]:text-[9px] [&_article_span.truncate]:font-semibold [&_.card-shade]:h-3/4 [&_.card-shade]:from-black/80"
-            style={{ gridTemplateColumns: "repeat(2, 150px)" }}
-          >
-            {related.slice(0, 16).map((item) => (
-              <li key={item.id}>
-                <GameCard game={item} sizes="165px" />
-              </li>
-            ))}
-          </ul>
-        </aside>
-      )}
-    </div>
+    </>
   );
 }
 

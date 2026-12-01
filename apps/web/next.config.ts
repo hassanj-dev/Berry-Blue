@@ -36,11 +36,17 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "berryblue.online" }],
+        destination: "https://www.berryblue.online/:path*",
+        permanent: true,
+      },
       { source: "/privacy", destination: "/privacy-policy", permanent: true },
       { source: "/terms", destination: "/terms-of-service", permanent: true },
       // Old category addresses. Change to permanent: true once the new pages are tested.
-      { source: "/category/:slug", destination: "/categories/:slug", permanent: false },
-      { source: "/tag/:slug", destination: "/categories/:slug", permanent: false },
+      { source: "/category/:slug", destination: "/categories/:slug", permanent: true },
+      { source: "/tag/:slug", destination: "/categories/:slug", permanent: true },
     ];
   },
   async headers() {

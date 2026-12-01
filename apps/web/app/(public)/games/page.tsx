@@ -12,7 +12,11 @@ import { getAllTagCategories } from "@/lib/tag-categories";
 import { getTags } from "@/lib/tags";
 
 export const metadata: Metadata = {
-  title: t("games.title"),
+  title: "All Free Online Games - Play Instantly",
+  description:
+    "Browse every free online game on BerryBlue. Sort by trending, new or most played and filter by category or device. No download, no sign-up.",
+  // Sorted, filtered and paged views all point to this one address.
+  alternates: { canonical: "/games" },
 };
 
 // One ad row after every 12 games.

@@ -1,6 +1,8 @@
-export const siteConfig = {
+﻿export const siteConfig = {
   name: "BerryBlue",
-  url: "https://berryblue.online",
+  url: "https://www.berryblue.online",
+  // Only true in production. Staging/preview stays false so Google does not index it.
+  indexable: process.env.ALLOW_INDEXING === "true",
   description: "Free online games you can play instantly on any device.",
   contactEmail: "support@berryblue.online",
   privacyEmail: "privacy@berryblue.online",

@@ -1,9 +1,30 @@
-import type { MetadataRoute } from "next";
+﻿import type { MetadataRoute } from "next";
 import { siteConfig } from "@/lib/site";
 
 export default function robots(): MetadataRoute.Robots {
+  if (!siteConfig.indexable) {
+    return { rules: { userAgent: "*", disallow: "/" } };
+  }
+
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/api/", "/design-system", "/random"] },
+    rules: {
+      userAgent: "*",
+      allow: "/",
+      disallow: [
+        "/api/",
+        "/design-system",
+        "/random",
+        "/search",
+        "/favorites",
+        "/pwa-icon",
+        "/embed/",
+        "/offline.html",
+        "/*?*sort=",
+        "/*?*device=",
+        "/*?*tag=",
+        "/*?*category=",
+      ],
+    },
     sitemap: `${siteConfig.url}/sitemap.xml`,
   };
 }

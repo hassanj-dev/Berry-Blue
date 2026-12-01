@@ -53,7 +53,6 @@ function gameJsonLd(game: Game): Record<string, unknown> {
     ...(published && !Number.isNaN(published.getTime())
       ? { datePublished: published.toISOString() }
       : {}),
-    ...(game.provider ? { publisher: { "@type": "Organization", name: game.provider } } : {}),
   };
 }
 
@@ -131,6 +130,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     return { title: "BerryBlue" };
   }
 }
+
 // The page itself asks for no data, it only adds Suspense. The data is read inside GameContent.
 export default function GamePage({ params }: { params: Params }) {
   return (
@@ -153,44 +153,55 @@ async function GameContent({ params }: { params: Params }) {
   // A game that is not made for desktop gets a notice and a QR button on desktop screens.
   const madeForDesktop = game.devices.includes("desktop");
 
+  // Mobile info strip: date added and a short "Mobile, Desktop" line under the title.
+  const added = game.createdAt ? new Date(game.createdAt) : null;
+  const addedLabel =
+    added && !Number.isNaN(added.getTime())
+      ? added.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })
+      : "-";
+  const deviceLine = game.devices.map((device) => t(`devices.${device}`)).join(", ");
+  const longDescription = (game.description?.length ?? 0) > 140;
+
   return (
     <>
-      <nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted max-sm:hidden md:mb-4">
-        <ol className="flex flex-wrap items-center gap-2">
-          <li>
-            <Link href="/" className="hover:text-foreground">
-              Home
-            </Link>
-          </li>
-          <li aria-hidden="true">&rsaquo;</li>
-          <li>
-            <Link
-              href={"/categories/" + game.categorySlug}
-              className="capitalize hover:text-foreground"
-            >
-              {game.categorySlug}
-            </Link>
-          </li>
-          <li aria-hidden="true">&rsaquo;</li>
-          <li aria-current="page" className="text-foreground">
-            {game.title}
-          </li>
-        </ol>
-      </nav>
+      {/* Top row on every screen size: back arrow on the left, breadcrumb next to it (breadcrumb hidden on phones). */}
+      <div className="mb-5 flex items-center gap-3 sm:mb-4">
+        <Link
+          href="/games"
+          aria-label={t("game.backToGames")}
+          title={t("game.backToGames")}
+          className={actionButton + " shrink-0 !size-9"}
+        >
+          <ArrowLeft {...iconProps} size={18} aria-hidden="true" />
+        </Link>
+        <nav aria-label="Breadcrumb" className="min-w-0 text-sm text-muted max-sm:hidden">
+          <ol className="flex flex-wrap items-center gap-2">
+            <li>
+              <Link href="/" className="hover:text-foreground">
+                Home
+              </Link>
+            </li>
+            <li aria-hidden="true">&rsaquo;</li>
+            <li>
+              <Link
+                href={"/categories/" + game.categorySlug}
+                className="capitalize hover:text-foreground"
+              >
+                {game.categorySlug}
+              </Link>
+            </li>
+            <li aria-hidden="true">&rsaquo;</li>
+            <li aria-current="page" className="text-foreground">
+              {game.title}
+            </li>
+          </ol>
+        </nav>
+      </div>
+
       <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_312px] xl:items-start xl:gap-4">
         <div className="flex min-w-0 flex-col gap-5 sm:gap-8 md:gap-10">
           <JsonLd data={gameJsonLd(game)} />
           <JsonLd data={breadcrumbJsonLd(game)} />
-          <div className="sm:hidden">
-            <Link
-              href="/games"
-              aria-label={t("game.backToGames")}
-              title={t("game.backToGames")}
-              className={actionButton + " shrink-0 !size-9"}
-            >
-              <ArrowLeft {...iconProps} size={18} aria-hidden="true" />
-            </Link>
-          </div>
 
           <GamePlayer
             gameId={game.id}
@@ -220,35 +231,80 @@ async function GameContent({ params }: { params: Params }) {
             }
           />
 
-          {/* Game details card: title, stats, about, tags, devices. */}
+          {/* Game details: title, stats, about, tags, devices. */}
           <section aria-labelledby="game-title" className="md:-mt-4">
-            <h1
-              id="game-title"
-              className="text-2xl font-bold leading-tight tracking-tight md:text-3xl"
-            >
-              {game.title}
-            </h1>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-foreground/10 px-3 py-1.5 empty:hidden">
-                <Suspense fallback={null}>
-                  <GameRating gameId={game.id} className="font-medium" />
-                </Suspense>
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-foreground/10 px-3 py-1.5 text-muted empty:hidden">
-                <Suspense fallback={null}>
-                  <PlayCount gameId={game.id} icon="eye" />
-                </Suspense>
-              </span>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h1
+                  id="game-title"
+                  className="text-2xl font-bold leading-tight tracking-tight md:text-3xl"
+                >
+                  {game.title}
+                </h1>
+                <p className="mt-1 text-sm text-muted">{deviceLine}</p>
+              </div>
             </div>
 
-            <hr className="my-6 border-border" />
+            {/* Info strip: rating, views and date added. */}
+            <dl className="mt-4 grid grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-foreground/5 py-3 text-center md:max-w-md">
+              <div className="flex flex-col items-center gap-1 px-2">
+                <dd className="order-1 flex min-h-5 items-center text-sm font-semibold">
+                  <Suspense fallback={null}>
+                    <GameRating gameId={game.id} />
+                  </Suspense>
+                </dd>
+                <dt className="order-2 text-[11px] text-muted">Rating</dt>
+              </div>
+              <div className="flex flex-col items-center gap-1 px-2">
+                <dd className="order-1 flex min-h-5 items-center text-sm font-semibold">
+                  <Suspense fallback={null}>
+                    <PlayCount gameId={game.id} icon="eye" />
+                  </Suspense>
+                </dd>
+                <dt className="order-2 text-[11px] text-muted">Views</dt>
+              </div>
+              <div className="flex flex-col items-center gap-1 px-2">
+                <dd className="order-1 flex min-h-5 items-center text-sm font-semibold">
+                  {addedLabel}
+                </dd>
+                <dt className="order-2 text-[11px] text-muted">Added</dt>
+              </div>
+            </dl>
+
+            <hr className="my-5 border-border md:my-6" />
 
             <h2 className="text-base font-semibold">{t("game.about")}</h2>
             {game.description && (
-              <p className="mt-2 max-w-3xl text-[15px] leading-relaxed text-muted">
-                {game.description}
-              </p>
+              <div className="mt-2 max-w-3xl">
+                {/* "Show more" works without JavaScript: a hidden checkbox switches the line limit. */}
+                <input id="about-more" type="checkbox" className="peer sr-only" />
+                <p
+                  className={
+                    "text-[15px] leading-relaxed text-muted" +
+                    (longDescription
+                      ? " max-md:line-clamp-3 max-md:peer-checked:line-clamp-none"
+                      : "")
+                  }
+                >
+                  {game.description}
+                </p>
+                {longDescription && (
+                  <>
+                    <label
+                      htmlFor="about-more"
+                      className="mt-1 inline-block cursor-pointer text-sm font-medium text-brand peer-checked:hidden md:hidden"
+                    >
+                      Show more
+                    </label>
+                    <label
+                      htmlFor="about-more"
+                      className="mt-1 hidden cursor-pointer text-sm font-medium text-brand max-md:peer-checked:inline-block"
+                    >
+                      Show less
+                    </label>
+                  </>
+                )}
+              </div>
             )}
 
             <div className="mt-5">
@@ -315,9 +371,13 @@ async function GameContent({ params }: { params: Params }) {
                   />
                 </Link>
               </div>
-              <ul className="mt-3 grid grid-cols-3 gap-2 sm:mt-4 sm:gap-3 md:grid-cols-4 md:gap-4 lg:grid-cols-5 max-md:[&_h3]:text-xs max-md:[&_h3]:leading-tight">
-                {related.slice(0, 5).map((item) => (
-                  <li key={item.id}>
+              {/* A swipeable row of up to 10 games (the xl screens show the side list instead). */}
+              <ul className="mt-3 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto pb-2 [scrollbar-width:none] sm:mt-4 md:scroll-px-8 md:gap-4 -mx-4 px-4 md:-mx-8 md:px-8 [&::-webkit-scrollbar]:hidden max-md:[&_article_button]:size-7 max-md:[&_article_button_svg]:size-3.5 max-md:[&_h3]:text-xs max-md:[&_h3]:leading-tight">
+                {related.slice(0, 10).map((item) => (
+                  <li
+                    key={item.id}
+                    className="w-[42%] shrink-0 snap-start sm:w-[30%] md:w-[22%] lg:w-[18%]"
+                  >
                     <GameCard game={item} />
                   </li>
                 ))}

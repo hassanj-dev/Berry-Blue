@@ -96,7 +96,10 @@ export function GameShelfSkeleton() {
       <div className="mb-4 h-6 w-36 animate-pulse rounded-lg bg-border" />
       <div className="flex gap-4 overflow-hidden md:gap-5 lg:grid lg:grid-cols-3 lg:gap-6 xl:grid-cols-4">
         {Array.from({ length: 8 }, (_, i) => (
-          <div key={i} className="w-40 shrink-0 lg:w-auto">
+          <div
+            key={i}
+            className="w-[36vw] min-w-[120px] max-w-[150px] md:w-40 md:min-w-0 md:max-w-none shrink-0 lg:w-auto snap-start"
+          >
             <GameCardSkeleton />
           </div>
         ))}

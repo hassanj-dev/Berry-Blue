@@ -109,7 +109,7 @@ function ResultsBody({
               <SortMenu sort={sort} filters={filters} variant="plain" />
             </div>
           </div>
-          <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          <ul className="grid grid-cols-2 min-[460px]:grid-cols-3 gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {result.games.map((game, index) => (
               <Fragment key={game.id}>
                 <li>
@@ -133,7 +133,7 @@ function GamesGridSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+      className="grid grid-cols-2 min-[460px]:grid-cols-3 gap-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
     >
       {Array.from({ length: PAGE_SIZE }, (_, i) => (
         <GameCardSkeleton key={i} />

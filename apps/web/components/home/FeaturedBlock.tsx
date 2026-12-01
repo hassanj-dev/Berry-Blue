@@ -28,7 +28,10 @@ export function FeaturedBlock({ games }: { games: Game[] }) {
       {others.length > 0 ? (
         <ul className="scroll-row -mx-4 flex scroll-px-4 snap-x gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:scroll-px-0 md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0 md:pb-0 xl:col-span-4">
           {others.map((game) => (
-            <li key={game.id} className="w-36 shrink-0 snap-start md:w-auto">
+            <li
+              key={game.id}
+              className="w-[36vw] min-w-[120px] max-w-[150px] md:w-36 md:min-w-0 md:max-w-none shrink-0 snap-start md:w-auto"
+            >
               <GameCard game={game} sizes={SIZES} />
             </li>
           ))}

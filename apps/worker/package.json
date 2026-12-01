@@ -13,6 +13,7 @@
     "@berryblue/provider-core": "workspace:*",
     "@berryblue/provider-self-hosted": "workspace:*",
     "@berryblue/shared": "workspace:*",
+    "@sentry/node": "^11.20.0",
     "@supabase/supabase-js": "^2",
     "sharp": "^0.35.5"
   },

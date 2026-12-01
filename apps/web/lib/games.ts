@@ -246,7 +246,7 @@ export async function getGameBySlug(slug: string): Promise<Game | null> {
   return loadGameBySlug(slug);
 }
 
-// ---------- Related games ----------
+// ---------- You may also like ----------
 
 // Candidates: same category, plus games that share a tag.
 // Score: 2 for the same category, 1 for each shared tag. Ties go to the most played.

@@ -98,7 +98,7 @@ async function GameContent({ params }: { params: Params }) {
   const madeForDesktop = game.devices.includes("desktop");
 
   return (
-    <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start xl:gap-6">
+    <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_312px] xl:items-start xl:gap-4">
       <div className="flex min-w-0 flex-col gap-5 sm:gap-8 md:gap-10">
         <JsonLd data={gameJsonLd(game)} />
         <div className="flex items-center gap-3 md:-mb-5">
@@ -207,25 +207,20 @@ async function GameContent({ params }: { params: Params }) {
               <h2 id="related-heading" className="text-base font-[600]">
                 {t("game.related")}
               </h2>
-              <div className="-mr-2 flex items-center gap-1">
-                <Link
-                  href="/games"
-                  rel="nofollow"
-                  className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-sm text-brand transition-colors hover:underline"
-                >
-                  {t("home.viewAll")}
-                </Link>
-                {/* Phone only: desktop keeps its current layout. */}
-                <Link
-                  href={"/categories/" + game.categorySlug}
-                  className="inline-flex items-center gap-0.5 rounded-lg px-2 py-1 text-sm text-brand transition-colors hover:underline sm:hidden"
-                >
-                  {t("game.seeAll")}
-                  <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
-                </Link>
-              </div>
+              <Link
+                href={"/categories/" + game.categorySlug}
+                className="group inline-flex shrink-0 items-center gap-0.5 text-sm font-medium text-brand transition-colors hover:text-brand/80"
+              >
+                {t("home.viewAll")}
+                <ChevronRight
+                  size={16}
+                  strokeWidth={2}
+                  aria-hidden="true"
+                  className="transition-transform group-hover:translate-x-0.5"
+                />
+              </Link>
             </div>
-            <ul className="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:gap-4 md:grid-cols-4 md:gap-4 lg:grid-cols-5">
+            <ul className="mt-3 grid grid-cols-3 gap-2 sm:mt-4 sm:gap-3 md:grid-cols-4 md:gap-4 lg:grid-cols-5 max-md:[&_h3]:text-xs max-md:[&_h3]:leading-tight">
               {related.slice(0, 5).map((item) => (
                 <li key={item.id}>
                   <GameCard game={item} />
@@ -237,11 +232,17 @@ async function GameContent({ params }: { params: Params }) {
       </div>
 
       {related.length > 0 && (
-        <aside aria-labelledby="play-next-heading" className="hidden xl:mt-[76px] xl:block">
-          <h2 id="play-next-heading" className="mb-3 text-base font-[600]">
+        <aside
+          aria-labelledby="play-next-heading"
+          className="relative hidden xl:mt-[76px] xl:block"
+        >
+          <h2 id="play-next-heading" className="absolute -top-9 left-0 text-base font-[600]">
             You may also like
           </h2>
-          <ul className="grid grid-cols-2 gap-3 [&_article]:aspect-[4/3] [&_article]:rounded-2xl [&_article]:shadow-md [&_article]:ring-1 [&_article]:ring-white/10 [&_article]:transition-all [&_article]:duration-200 [&_article:hover]:-translate-y-0.5 [&_article:hover]:shadow-xl [&_article:hover]:ring-white/30 [&_h3]:text-[13px] [&_h3]:font-semibold [&_h3]:leading-tight [&_article_span]:text-[10px]">
+          <ul
+            className="grid gap-3 [&_article]:aspect-[7/8] [&_article]:rounded-2xl [&_article]:shadow-md [&_article]:ring-1 [&_article]:ring-white/10 [&_article]:transition-all [&_article]:duration-200 [&_article:hover]:-translate-y-0.5 [&_article:hover]:shadow-xl [&_article:hover]:ring-white/30 [&_h3]:text-[12px] [&_h3]:font-semibold [&_h3]:leading-tight [&_article_span]:text-[9px] [&_.card-info>div:last-child]:flex-nowrap [&_.card-info>div:last-child]:gap-1 [&_.card-preview_p]:text-[9px] [&_.card-preview_p]:gap-1 [&_.card-preview_svg]:size-[9px] [&_article_span.truncate]:shrink-0 [&_article_span.truncate]:px-1.5 [&_.card-info]:translate-y-1.5 [&_.card-info]:gap-1 [&_article_span.truncate]:bg-black/60 [&_article_span.truncate]:text-[9px] [&_article_span.truncate]:font-semibold [&_.card-shade]:h-3/4 [&_.card-shade]:from-black/80"
+            style={{ gridTemplateColumns: "repeat(2, 150px)" }}
+          >
             {related.slice(0, 16).map((item) => (
               <li key={item.id}>
                 <GameCard game={item} sizes="165px" />

@@ -118,7 +118,7 @@ async function TagContent({ params }: { params: Params }) {
       </div>
 
       {games.length > 0 ? (
-        <ul className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <ul className="grid grid-cols-2 min-[460px]:grid-cols-3 gap-3 md:grid-cols-4">
           {games.map((game, index) => (
             <li key={game.id}>
               <GameCard game={game} priority={index < 4} />
@@ -160,7 +160,10 @@ async function TagContent({ params }: { params: Params }) {
 
 function ListSkeleton() {
   return (
-    <div aria-hidden="true" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div
+      aria-hidden="true"
+      className="grid grid-cols-2 min-[460px]:grid-cols-3 gap-3 md:grid-cols-4"
+    >
       {Array.from({ length: 8 }, (_, i) => (
         <GameCardSkeleton key={i} />
       ))}

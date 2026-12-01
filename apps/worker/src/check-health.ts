@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { notify, reportFailure } from "./monitor";
 import { createSecretClient } from "./supabase";
 
 const PAGE_SIZE = 1000;
@@ -151,11 +152,24 @@ async function main() {
   }
   for (const reason of skipReasons) console.log(`Skipped: ${reason}`);
 
-  // Failing games are normal data, not a script error. Only exit with 1 if saving results failed.
+  const flaggedGames = failures.filter((f) => f.failedInARow >= FLAGGED_AFTER);
+  if (flaggedGames.length > 0 || recordErrors > 0) {
+    const names = flaggedGames
+      .slice(0, 10)
+      .map((f) => f.slug)
+      .join(", ");
+    await notify(
+      `Health check: ${flaggedGames.length} flagged game(s) out of ${games.length}` +
+        (names ? `: ${names}${flaggedGames.length > 10 ? ", ..." : ""}` : "") +
+        (recordErrors > 0 ? `. ${recordErrors} result(s) could not be saved.` : ""),
+    );
+  }
+
   if (recordErrors > 0) process.exitCode = 1;
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
   console.error(error);
+  await reportFailure("check-health", error);
   process.exit(1);
 });

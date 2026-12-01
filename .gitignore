@@ -11,3 +11,6 @@ dist/
 
 handoff-code.txt
 
+
+# Sentry Config File
+.env.sentry-build-plugin

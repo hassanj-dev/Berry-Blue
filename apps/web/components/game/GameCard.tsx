@@ -146,7 +146,7 @@ export function GameCard({ game, priority = false, sizes = CARD_SIZES, rank }: G
       <ThumbBlock title={game.title} className="absolute inset-0 text-5xl" />
       <div
         aria-hidden="true"
-        className="card-shade pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-linear-to-t from-black/75 via-black/30 to-transparent"
+        className="card-shade pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/60 via-black/20 to-transparent md:h-2/3 md:from-black/75 md:via-black/30"
       />
       {rank ? (
         medal ? (
@@ -168,8 +168,8 @@ export function GameCard({ game, priority = false, sizes = CARD_SIZES, rank }: G
             </Link>
           </h3>
 
-          <div className="flex items-center gap-1.5">
-            <span className="min-w-0 truncate rounded-full bg-black/35 px-2 py-1 text-[11px] backdrop-blur-sm font-medium capitalize leading-none text-white">
+          <div className="flex items-center gap-1.5 max-md:hidden">
+            <span className="min-w-0 truncate rounded-full bg-black/35 px-2 py-1 text-[11px] backdrop-blur-sm font-medium capitalize leading-none text-white max-md:text-[10px] max-md:px-1.5 max-md:py-0.5">
               {game.categorySlug}
             </span>
             {hasStats ? (
@@ -179,7 +179,7 @@ export function GameCard({ game, priority = false, sizes = CARD_SIZES, rank }: G
                     <PlayIcon size={11} />
                     {compact.format(game.playCount ?? 0)}
                   </span>
-                  <span className="flex items-center gap-1">
+                  <span className="flex items-center gap-1 max-md:hidden">
                     <ThumbIcon size={11} />
                     {compact.format(game.likeCount ?? 0)}
                   </span>

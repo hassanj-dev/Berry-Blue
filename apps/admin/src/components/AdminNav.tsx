@@ -3,6 +3,7 @@
 import {
   Flag,
   Gamepad2,
+  Image as ImageIcon,
   Images,
   LayoutDashboard,
   Megaphone,
@@ -26,6 +27,7 @@ const items: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/blog", label: "Blog", icon: Newspaper },
   { href: "/providers", label: "Providers", icon: Plug },
   { href: "/categories", label: "Categories", icon: Shapes },
+  { href: "/category-images", label: "Category images", icon: ImageIcon },
   { href: "/tags", label: "Tags", icon: Tag },
   { href: "/reports", label: "Reports", icon: Flag },
   { href: "/audit-logs", label: "Audit log", icon: ScrollText },

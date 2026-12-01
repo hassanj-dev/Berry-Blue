@@ -92,7 +92,10 @@ export async function HomeSection({ section }: { section: HomeSectionConfig }) {
           )}
         >
           {games.map((game) => (
-            <li key={game.id} className="w-36 shrink-0 snap-start md:w-auto">
+            <li
+              key={game.id}
+              className="w-[36vw] min-w-[120px] max-w-[150px] md:w-36 md:min-w-0 md:max-w-none shrink-0 snap-start md:w-auto"
+            >
               <GameCard game={game} sizes={SIZES} />
             </li>
           ))}
@@ -111,7 +114,10 @@ export function HomeSectionSkeleton() {
       </div>
       <div className="flex gap-3 overflow-hidden md:grid md:grid-cols-4 md:gap-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="w-36 shrink-0 md:w-auto">
+          <div
+            key={i}
+            className="w-[36vw] min-w-[120px] max-w-[150px] md:w-36 md:min-w-0 md:max-w-none shrink-0 md:w-auto snap-start"
+          >
             <GameCardSkeleton />
           </div>
         ))}

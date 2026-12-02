@@ -4,6 +4,7 @@ import { CookieConsent } from "@/components/layout/CookieConsent";
 import { ServiceWorkerRegister } from "@/components/layout/ServiceWorkerRegister";
 import { siteConfig } from "@/lib/site";
 import { themeInitScript } from "@/lib/theme-script";
+import { GoogleTagManager } from "@next/third-parties/google";
 import "./globals.css";
 
 const rubik = Rubik({
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ServiceWorkerRegister />
         <CookieConsent />
       </body>
+      {siteConfig.indexable && <GoogleTagManager gtmId="GTM-K2GJ4MMK" />}
     </html>
   );
 }

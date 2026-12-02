@@ -8,6 +8,9 @@ import { getTagCategories } from "@/lib/tag-categories";
 // A tag category with fewer games than this is a thin page, so it stays out of the sitemap.
 const MIN_TAG_GAMES = 4;
 
+// Test games (demo-color-dash, demo-word-hunt, ...) must never be listed.
+const isDemoGame = (slug: string) => slug.startsWith("demo-");
+
 const staticPaths = [
   "",
   "/games",
@@ -49,9 +52,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(post.published_at),
     })),
     ...guides.map((guide) => ({ url: base + "/guides/" + guide.slug })),
-    ...games.map((game) => ({
-      url: base + "/game/" + game.slug,
-      ...(game.createdAt ? { lastModified: new Date(game.createdAt) } : {}),
-    })),
+    ...games
+      .filter((game) => !isDemoGame(game.slug))
+      .map((game) => ({
+        url: base + "/game/" + game.slug,
+        ...(game.createdAt ? { lastModified: new Date(game.createdAt) } : {}),
+      })),
   ];
 }

@@ -16,3 +16,6 @@ next-env.d.ts
 
 .DS_Store
 supabase/
+test-results/
+playwright-report/
+blob-report/

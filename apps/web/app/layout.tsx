@@ -31,6 +31,9 @@ export const metadata: Metadata = {
     description: siteConfig.description,
   },
   twitter: { card: "summary_large_image" },
+  other: {
+    "google-adsense-account": "ca-pub-1127577145184018",
+  },
   ...(siteConfig.indexable ? {} : { robots: { index: false, follow: false } }),
 };
 

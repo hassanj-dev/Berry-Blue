@@ -13,7 +13,8 @@
         "NEXT_PUBLIC_ADSENSE_SLOT_GAME_BELOW",
         "ALLOW_INDEXING",
         "SENTRY_ORG",
-        "SENTRY_PROJECT"
+        "SENTRY_PROJECT",
+        "RESEND_API_KEY"
       ],
       "passThroughEnv": ["SENTRY_AUTH_TOKEN", "SUPABASE_SECRET_KEY"]
     },

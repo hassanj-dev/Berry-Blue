@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
+import { refreshSite } from "@/lib/refresh-site";
 import { createSecretClient } from "@/lib/supabase/secret";
 
 export type AddGameState = { error: string | null; values: Record<string, string> };
@@ -175,30 +176,60 @@ export async function addGameByLink(
     return fail("Could not start the import.");
   }
 
-  const { error: stagedError } = await supabase.from("staged_games").insert({
-    batch_id: batch.id,
-    provider: input.provider,
-    provider_game_id: input.slug,
-    raw: draft,
-    slug: input.slug,
-    title: input.title,
-    description: input.description || null,
-    thumbnail_url: input.thumbnailUrl || null,
-    embed_url: input.embedUrl,
-    category_id: input.categoryId,
-    tags: tagResult.tags,
-    devices,
-    content_hash: contentHash,
-    status: "pending",
-  });
+  const { data: staged, error: stagedError } = await supabase
+    .from("staged_games")
+    .insert({
+      batch_id: batch.id,
+      provider: input.provider,
+      provider_game_id: input.slug,
+      raw: draft,
+      slug: input.slug,
+      title: input.title,
+      description: input.description,
+      thumbnail_url: input.thumbnailUrl || null,
+      embed_url: input.embedUrl,
+      category_id: input.categoryId,
+      tags: tagResult.tags,
+      devices,
+      content_hash: contentHash,
+      status: "pending",
+    })
+    .select("id")
+    .single();
 
-  if (stagedError) {
-    console.error("staged game failed:", stagedError.message);
+  if (stagedError || !staged) {
+    console.error("staged game failed:", stagedError?.message);
     await supabase.from("import_batches").delete().eq("id", batch.id);
-    if (stagedError.code === "23505") {
-      return fail("This game is already waiting in Moderation.");
-    }
+    if (stagedError?.code === "23505") return fail("This game was already added.");
     return fail("Could not add the game.");
+  }
+
+  // Same database function as the Approve button in Moderation.
+  const { error: approveError } = await supabase.rpc("approve_staged_game", {
+    p_staged_id: staged.id,
+    p_category_id: input.categoryId,
+    p_admin_id: admin.id,
+    p_slug: input.slug,
+  });
+  if (approveError) {
+    console.error("approve failed:", approveError.message);
+    // Deleting the batch also deletes its staged row.
+    await supabase.from("import_batches").delete().eq("id", batch.id);
+    return fail(approveError.message);
+  }
+
+  // Approve makes the game live. Hide it and put it in Games > Pending, like Moderation does.
+  const { data: marked, error: markError } = await supabase
+    .from("games")
+    .update({ is_published: false, needs_review: true })
+    .eq("slug", input.slug)
+    .select("id");
+  await refreshSite(["games"]);
+  if (markError || !marked?.length) {
+    console.error("could not mark the game as pending:", markError?.message);
+    return fail(
+      "Added, but it could not be set to Pending. Check it in Games before it stays live.",
+    );
   }
 
   const { error: auditError } = await supabase.from("audit_logs").insert({
@@ -209,7 +240,8 @@ export async function addGameByLink(
   });
   if (auditError) console.error("audit log failed:", auditError.message);
 
+  revalidatePath("/games");
   revalidatePath("/moderation");
   revalidatePath("/overview");
-  redirect("/moderation");
+  redirect("/games");
 }

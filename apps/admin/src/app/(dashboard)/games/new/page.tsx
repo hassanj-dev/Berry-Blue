@@ -28,7 +28,7 @@ export default async function NewGamePage() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold">Add game by link</h1>
         <p className="text-sm text-muted">
-          The game goes to Moderation first. Approve it there, then publish it from Games.
+          The game goes to Games, under Pending (hidden). Edit it there, then publish it.
         </p>
       </div>
 

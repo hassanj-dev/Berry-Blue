@@ -163,7 +163,7 @@ export function AddGameByLinkForm({
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>
-          {pending ? "Adding..." : "Add to Moderation"}
+          {pending ? "Adding..." : "Add game"}
         </Button>
         <Link href="/games" className="text-sm text-muted hover:text-foreground">
           Cancel

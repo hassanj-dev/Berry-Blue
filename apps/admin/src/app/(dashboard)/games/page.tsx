@@ -147,7 +147,15 @@ export default async function GamesPage({ searchParams }: { searchParams: Search
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold">Games ({all.length})</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Games ({all.length})</h1>
+        <Link
+          href="/games/new"
+          className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+        >
+          Add game by link
+        </Link>
+      </div>
 
       <nav aria-label="Games">
         <ul className="flex flex-wrap gap-2">

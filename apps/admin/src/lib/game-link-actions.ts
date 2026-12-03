@@ -186,7 +186,7 @@ export async function addGameByLink(
       slug: input.slug,
       title: input.title,
       description: input.description,
-      thumbnail_url: input.thumbnailUrl || null,
+      thumbnail_url: input.thumbnailUrl,
       embed_url: input.embedUrl,
       category_id: input.categoryId,
       tags: tagResult.tags,

@@ -18,7 +18,7 @@
   --primary-foreground: #ffffff;
 
   /* --brand is the blue you can read on dark: text, icons, active tab, focus ring. */
-  --brand: #5566ff;
+  --brand: #3b82f6;
   --brand-foreground: #0e0e10;
   --accent: var(--brand);
 }

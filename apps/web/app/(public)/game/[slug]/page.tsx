@@ -198,7 +198,7 @@ async function GameContent({ params }: { params: Params }) {
         </nav>
       </div>
 
-      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_312px] xl:items-start xl:gap-4">
+      <div className="xl:grid xl:grid-cols-[minmax(0,1fr)_364px] xl:items-start xl:gap-4">
         <div className="flex min-w-0 flex-col gap-5 sm:gap-8 md:gap-10">
           <JsonLd data={gameJsonLd(game)} />
           <JsonLd data={breadcrumbJsonLd(game)} />
@@ -392,12 +392,12 @@ async function GameContent({ params }: { params: Params }) {
               You may also like
             </h2>
             <ul
-              className="grid gap-3 [&_article]:aspect-[7/8] [&_article]:rounded-2xl [&_article]:shadow-md [&_article]:ring-1 [&_article]:ring-white/10 [&_article]:transition-all [&_article]:duration-200 [&_article:hover]:-translate-y-0.5 [&_article:hover]:shadow-xl [&_article:hover]:ring-white/30 [&_h3]:text-[12px] [&_h3]:font-semibold [&_h3]:leading-tight [&_article_span]:text-[9px] [&_.card-info>div:last-child]:flex-nowrap [&_.card-info>div:last-child]:gap-1 [&_.card-preview_p]:text-[9px] [&_.card-preview_p]:gap-1 [&_.card-preview_svg]:size-[9px] [&_article_span.truncate]:shrink-0 [&_article_span.truncate]:px-1.5 [&_.card-info]:translate-y-1.5 [&_.card-info]:gap-1 [&_article_span.truncate]:bg-black/60 [&_article_span.truncate]:text-[9px] [&_article_span.truncate]:font-semibold [&_.card-shade]:h-3/4 [&_.card-shade]:from-black/80"
-              style={{ gridTemplateColumns: "repeat(2, 150px)" }}
+              className="grid gap-3 [&_article]:rounded-2xl [&_article]:shadow-md [&_article]:ring-1 [&_article]:ring-white/10 [&_article]:transition-all [&_article]:duration-200 [&_article:hover]:-translate-y-0.5 [&_article:hover]:shadow-xl [&_article:hover]:ring-white/30 [&_h3]:text-[13px] [&_h3]:font-semibold [&_h3]:leading-tight [&_article_span]:text-[10px] [&_.card-info>div:last-child]:flex-nowrap [&_.card-info>div:last-child]:gap-1 [&_.card-preview_p]:text-[10px] [&_.card-preview_p]:gap-1 [&_.card-preview_svg]:size-[10px] [&_article_span.truncate]:shrink-0 [&_article_span.truncate]:px-1.5 [&_.card-info]:translate-y-1.5 [&_.card-info]:gap-1 [&_article_span.truncate]:bg-black/60 [&_article_span.truncate]:text-[10px] [&_article_span.truncate]:font-semibold [&_.card-shade]:h-3/4 [&_.card-shade]:from-black/80"
+              style={{ gridTemplateColumns: "repeat(2, 176px)" }}
             >
               {related.slice(0, 16).map((item) => (
                 <li key={item.id}>
-                  <GameCard game={item} sizes="165px" />
+                  <GameCard game={item} sizes="176px" />
                 </li>
               ))}
             </ul>

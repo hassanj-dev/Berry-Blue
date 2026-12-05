@@ -19,6 +19,9 @@ import { getHomeTrending } from "@/lib/home-trending";
 // "match" sections take games from these category slugs AND tag slugs. A slug that does not exist
 // on your site is just empty, and a section with no games at all is hidden.
 
+// Every section is one scroll row with this many games, then a "View all" tile at the end.
+export const SECTION_GAME_COUNT = 12;
+
 export type HomeSectionConfig = {
   id: string;
   title: string;
@@ -26,8 +29,8 @@ export type HomeSectionConfig = {
   icon: LucideIcon;
   // Colour of the icon only (the page background is never tinted). All sections use the same calm grey.
   iconClass: string;
-  // 6 = 2 rows of 3 (6 in one row on very wide screens), 8 = 2 rows of 4. Phones get a scroll row.
-  count: 6 | 8;
+  // How many games the row shows (12 = the plan). Phones and desktops both scroll sideways.
+  count: number;
   // true: the section starts with a video banner (like "Featured games") and 4 cards.
   banner?: boolean;
   href: string;
@@ -42,9 +45,10 @@ export const TRENDING_NOW: HomeSectionConfig = {
   subtitle: "What everyone is playing right now",
   icon: TrendingUp,
   iconClass: "text-muted",
-  count: 8,
+  count: SECTION_GAME_COUNT,
   href: "/games?sort=trending",
   // Same arguments as the slider and the featured block, so all three share one cached list.
+  // HOME_TRENDING_LIMIT (lib/home.ts) must be big enough: slider + featured + 12 for this row.
   source: { kind: "shelf", shelf: "trending", fetch: HOME_TRENDING_LIMIT },
 };
 
@@ -54,9 +58,9 @@ export const NEW_GAMES: HomeSectionConfig = {
   subtitle: "Fresh arrivals, just added",
   icon: Clock,
   iconClass: "text-muted",
-  count: 8,
+  count: SECTION_GAME_COUNT,
   href: "/games?sort=new",
-  source: { kind: "shelf", shelf: "new", fetch: 8 },
+  source: { kind: "shelf", shelf: "new", fetch: SECTION_GAME_COUNT },
 };
 
 export const BRAIN_GAMES: HomeSectionConfig = {
@@ -65,7 +69,7 @@ export const BRAIN_GAMES: HomeSectionConfig = {
   subtitle: "Puzzles and word games to keep you sharp",
   icon: Puzzle,
   iconClass: "text-muted",
-  count: 6,
+  count: SECTION_GAME_COUNT,
   href: "/categories/puzzle",
   source: {
     kind: "match",
@@ -80,7 +84,7 @@ export const MULTIPLAYER_GAMES: HomeSectionConfig = {
   subtitle: "Team up or take on your friends",
   icon: Users,
   iconClass: "text-muted",
-  count: 8,
+  count: SECTION_GAME_COUNT,
   href: "/categories/multiplayer",
   source: {
     kind: "match",
@@ -95,7 +99,7 @@ export const RACING_GAMES: HomeSectionConfig = {
   subtitle: "Start your engine",
   icon: Car,
   iconClass: "text-muted",
-  count: 6,
+  count: SECTION_GAME_COUNT,
   href: "/categories/racing",
   source: {
     kind: "match",
@@ -110,7 +114,7 @@ export const BEAUTY_GAMES: HomeSectionConfig = {
   subtitle: "Dress up, makeup and fashion",
   icon: Sparkles,
   iconClass: "text-muted",
-  count: 8,
+  count: SECTION_GAME_COUNT,
   href: "/categories/beauty",
   source: {
     kind: "match",
@@ -125,7 +129,7 @@ export const ADVENTURE_GAMES: HomeSectionConfig = {
   subtitle: "Explore, survive and discover",
   icon: Compass,
   iconClass: "text-muted",
-  count: 8,
+  count: SECTION_GAME_COUNT,
   href: "/categories/adventure",
   source: {
     kind: "match",
@@ -140,7 +144,7 @@ export const ACTION_GAMES: HomeSectionConfig = {
   subtitle: "Fast, loud and full of moves",
   icon: Flame,
   iconClass: "text-muted",
-  count: 8,
+  count: SECTION_GAME_COUNT,
   href: "/categories/action",
   source: {
     kind: "match",
@@ -155,7 +159,7 @@ export const SPORTS_GAMES: HomeSectionConfig = {
   subtitle: "Score, strike and win",
   icon: Volleyball,
   iconClass: "text-muted",
-  count: 8,
+  count: SECTION_GAME_COUNT,
   href: "/categories/sports",
   source: {
     kind: "match",

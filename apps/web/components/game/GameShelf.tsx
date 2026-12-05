@@ -20,8 +20,8 @@ type GameShelfProps = {
 
 // Card width on each screen, so the browser downloads the right image size and not a huge one.
 const SIZES = {
-  // Small fixed cards (w-40 = 160px) on phones and tablets, grid columns from 1024px.
-  row: "(min-width: 1280px) 19vw, (min-width: 1024px) 25vw, 160px",
+  // Small landscape cards (w-48 = 192px) on phones and tablets, grid columns from 1024px.
+  row: "(min-width: 1280px) 15vw, (min-width: 1024px) 22vw, 192px",
   // Big snapping cards: about 78% of a phone screen, 320px on tablets.
   carousel: "(min-width: 1280px) 19vw, (min-width: 1024px) 25vw, (min-width: 768px) 42vw, 78vw",
   ranked: "(min-width: 1280px) 15vw, (min-width: 1024px) 25vw, (min-width: 768px) 42vw, 78vw",
@@ -63,9 +63,11 @@ export async function GameShelf({
         <List
           className={cn(
             "scroll-row flex snap-x gap-4 overflow-x-auto pb-1 md:gap-5",
-            "lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible lg:pb-0",
+            "lg:grid lg:gap-4 lg:overflow-visible lg:pb-0",
             // 5 columns fit the Top 10 in two full rows. With 3 columns the 10th would sit alone, so it is hidden there.
-            ranked ? "xl:grid-cols-5 lg:max-xl:[&>li:nth-child(10)]:hidden" : "xl:grid-cols-4",
+            ranked
+              ? "lg:grid-cols-3 xl:grid-cols-5 lg:max-xl:[&>li:nth-child(10)]:hidden"
+              : "lg:grid-cols-4 xl:grid-cols-6",
             carousel
               ? "shelf-carousel -mx-4 snap-mandatory md:-mx-8 lg:mx-0"
               : "-mx-4 scroll-px-4 px-4 md:-mx-8 md:scroll-px-8 md:px-8 lg:mx-0 lg:px-0",
@@ -74,7 +76,7 @@ export async function GameShelf({
           {games.map((game, index) => (
             <li
               key={game.id}
-              className={cn("shrink-0", carousel ? "snap-start" : "w-40 snap-start lg:w-auto")}
+              className={cn("shrink-0", carousel ? "snap-start" : "w-48 snap-start lg:w-auto")}
             >
               <GameCard
                 game={game}
@@ -94,12 +96,9 @@ export function GameShelfSkeleton() {
   return (
     <section aria-hidden="true">
       <div className="mb-4 h-6 w-36 animate-pulse rounded-lg bg-border" />
-      <div className="flex gap-4 overflow-hidden md:gap-5 lg:grid lg:grid-cols-3 lg:gap-6 xl:grid-cols-4">
+      <div className="flex gap-4 overflow-hidden md:gap-5 lg:grid lg:grid-cols-4 lg:gap-4 xl:grid-cols-6">
         {Array.from({ length: 8 }, (_, i) => (
-          <div
-            key={i}
-            className="w-[36vw] min-w-[120px] max-w-[150px] md:w-40 md:min-w-0 md:max-w-none shrink-0 lg:w-auto snap-start"
-          >
+          <div key={i} className="w-48 shrink-0 snap-start lg:w-auto">
             <GameCardSkeleton />
           </div>
         ))}

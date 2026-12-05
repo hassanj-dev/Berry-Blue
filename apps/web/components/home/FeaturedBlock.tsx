@@ -32,7 +32,7 @@ export function FeaturedBlock({ games }: { games: Game[] }) {
               key={game.id}
               className="w-[36vw] min-w-[120px] max-w-[150px] md:w-36 md:min-w-0 md:max-w-none shrink-0 snap-start md:w-auto"
             >
-              <GameCard game={game} sizes={SIZES} />
+              <GameCard game={game} sizes={SIZES} shape="portrait" />
             </li>
           ))}
         </ul>

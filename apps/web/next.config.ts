@@ -32,6 +32,12 @@ const nextConfig: NextConfig = {
         hostname: "gxaaqcyqvymbxnlkbuip.supabase.co",
         pathname: "/storage/v1/object/public/**",
       },
+      // Playgama thumbnails (games imported from the Playgama JSON export).
+      {
+        protocol: "https",
+        hostname: "static.playgama.com",
+        pathname: "/p-img/**",
+      },
     ],
   },
   async redirects() {

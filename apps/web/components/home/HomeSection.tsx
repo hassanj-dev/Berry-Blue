@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { GameCard, GameCardSkeleton } from "@/components/game/GameCard";
 import { FeaturedBlock } from "@/components/home/FeaturedBlock";
+import { ScrollRow } from "@/components/home/ScrollRow";
 import { t } from "@/i18n";
 import { cn } from "@/lib/cn";
 import { getSectionGames, type HomeSectionConfig } from "@/lib/home-sections";
@@ -16,7 +17,7 @@ type FrameProps = {
   children: ReactNode;
 };
 
-// Plain section: the icon, the title (a link) and a small "View all" button. No tinted box, no subtitle.
+// Plain section: the icon and the title (a link with an arrow). No header button: "View all" is the last tile of the row.
 export function SectionFrame({
   id,
   title,
@@ -48,27 +49,44 @@ export function SectionFrame({
             <ChevronRight size={16} aria-hidden="true" className="shrink-0" />
           </Link>
         </h2>
-        <Link
-          href={href}
-          className="inline-flex h-8 shrink-0 items-center rounded-full border border-border-strong/50 px-3 text-xs font-medium transition-colors hover:border-brand hover:text-brand md:text-[13px]"
-        >
-          {t("home.viewAll")}
-        </Link>
       </div>
       {children}
     </section>
   );
 }
 
-// Phones: one scroll row. Tablet (768px): 2 rows (3 x 2 for six games, 4 x 2 for eight).
-// Desktop (1024px): ONE row of 6 for every section, so all cards are the same size.
-const LIST = {
-  6: "md:grid md:grid-cols-3 md:overflow-visible lg:grid-cols-6",
-  8: "md:grid md:grid-cols-4 md:overflow-visible lg:grid-cols-6 lg:[&>li:nth-child(n+7)]:hidden",
-} as const;
+// One scroll row per section (any number of games, 12 is the plan). Fixed card widths, like CrazyGames:
+// square cards on a phone (about 2.5 visible), then medium 16:9 cards of 176px, 192px, 208px and 224px. The last tile is "View all".
+const ITEM =
+  "w-[38vw] min-w-[140px] max-w-[190px] shrink-0 snap-start md:w-44 md:min-w-0 md:max-w-none lg:w-48 xl:w-52 2xl:w-56";
+
+// Room above and below (and at the sides) so a hovered card can grow without being cut off.
+const ROW =
+  "-mx-4 -my-3 scroll-px-4 gap-3 px-4 py-3 md:-mx-3 md:scroll-px-3 md:gap-3 md:px-3 " +
+  "[&_.game-card]:[transition-property:transform,scale,box-shadow] " +
+  "[&_.game-card:hover]:scale-[1.04] [&_.game-card:hover]:ring-2 [&_.game-card:hover]:ring-brand";
 
 // Card width on each screen, so the browser downloads the right image size.
-const SIZES = "(min-width: 1280px) 24vw, (min-width: 1024px) 26vw, (min-width: 768px) 38vw, 240px";
+const SIZES =
+  "(min-width: 1536px) 224px, (min-width: 1280px) 208px, (min-width: 1024px) 192px, (min-width: 768px) 176px, 38vw";
+
+// Last tile of every row. A quiet neutral surface: the accent only appears on hover.
+function ViewAllTile({ href, title }: { href: string; title: string }) {
+  return (
+    <Link
+      href={href}
+      className="group flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl bg-foreground/[0.04] p-4 text-center text-foreground ring-1 ring-inset ring-foreground/10 transition duration-200 hover:scale-[1.03] hover:bg-foreground/[0.08] hover:ring-foreground/20 md:aspect-video"
+    >
+      <span className="flex size-10 items-center justify-center rounded-full bg-foreground/10 text-foreground transition-colors duration-200 group-hover:bg-blue-600 group-hover:text-white">
+        <ChevronRight size={20} strokeWidth={2} aria-hidden="true" />
+      </span>
+      <span className="flex min-w-0 max-w-full flex-col gap-0.5">
+        <span className="text-sm font-[600] leading-tight">{t("home.viewAll")}</span>
+        <span className="truncate text-xs text-muted">{title}</span>
+      </span>
+    </Link>
+  );
+}
 
 export async function HomeSection({ section }: { section: HomeSectionConfig }) {
   const games = await getSectionGames(section);
@@ -85,21 +103,16 @@ export async function HomeSection({ section }: { section: HomeSectionConfig }) {
       {section.banner ? (
         <FeaturedBlock games={games} />
       ) : (
-        <ul
-          className={cn(
-            "scroll-row -mx-4 flex scroll-px-4 snap-x gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:scroll-px-0 md:gap-4 md:px-0 md:pb-0",
-            LIST[section.count],
-          )}
-        >
+        <ScrollRow className={ROW}>
           {games.map((game) => (
-            <li
-              key={game.id}
-              className="w-[36vw] min-w-[120px] max-w-[150px] md:w-36 md:min-w-0 md:max-w-none shrink-0 snap-start md:w-auto"
-            >
+            <li key={game.id} className={ITEM}>
               <GameCard game={game} sizes={SIZES} />
             </li>
           ))}
-        </ul>
+          <li className={ITEM}>
+            <ViewAllTile href={section.href} title={section.title} />
+          </li>
+        </ScrollRow>
       )}
     </SectionFrame>
   );
@@ -112,12 +125,9 @@ export function HomeSectionSkeleton() {
         <div className="size-6 animate-pulse rounded-md bg-border" />
         <div className="h-5 w-40 animate-pulse rounded-lg bg-border" />
       </div>
-      <div className="flex gap-3 overflow-hidden md:grid md:grid-cols-4 md:gap-4">
-        {Array.from({ length: 4 }, (_, i) => (
-          <div
-            key={i}
-            className="w-[36vw] min-w-[120px] max-w-[150px] md:w-36 md:min-w-0 md:max-w-none shrink-0 md:w-auto snap-start"
-          >
+      <div className="flex gap-3 overflow-hidden">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className={ITEM}>
             <GameCardSkeleton />
           </div>
         ))}

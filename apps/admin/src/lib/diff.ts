@@ -26,7 +26,7 @@ export async function getLiveGame(
   const { data, error } = await createSecretClient()
     .from("games")
     .select(
-      "id, slug, title, description, thumbnail_url, embed_url, tags, devices, is_published, categories(name)",
+      "id, slug, title, description, thumbnail_url, embed_url, tags, devices, is_published, categories!category_id(name)",
     )
     .eq("provider", provider)
     .eq("provider_game_id", providerGameId)

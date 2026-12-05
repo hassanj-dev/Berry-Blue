@@ -14,7 +14,13 @@ export type ShelfName = SortName;
 export type ListSort = SortName | "az";
 
 // A game plus the counters the cards show on hover.
-export type Game = BaseGame & { playCount: number; likeCount: number; dislikeCount: number };
+export type Game = BaseGame & {
+  playCount: number;
+  likeCount: number;
+  dislikeCount: number;
+  // Square image for phones, null = use thumbnailUrl.
+  mobileThumbnailUrl: string | null;
+};
 
 const SORT_COLUMN = {
   trending: "trending_score",
@@ -24,11 +30,11 @@ const SORT_COLUMN = {
 } as const;
 
 const GAME_COLUMNS =
-  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, preview_url, embed_url, tags, devices, provider, created_at, play_count, like_count, dislike_count, categories(slug)";
+  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, mobile_thumbnail_url, preview_url, embed_url, tags, devices, provider, created_at, play_count, like_count, dislike_count, categories!category_id(slug)";
 
 // "!inner" means: only games whose category matches the filter.
 const GAME_COLUMNS_INNER =
-  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, preview_url, embed_url, tags, devices, provider, created_at, play_count, like_count, dislike_count, categories!inner(slug)";
+  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, mobile_thumbnail_url, preview_url, embed_url, tags, devices, provider, created_at, play_count, like_count, dislike_count, categories!category_id(slug), game_categories!inner(categories!inner(slug))";
 
 const SLUG_PATTERN = /^[a-z0-9-]+$/;
 
@@ -48,6 +54,10 @@ function parseRow(row: unknown) {
       playCount: Number(r.play_count) || 0,
       likeCount: Number(r.like_count) || 0,
       dislikeCount: Number(r.dislike_count) || 0,
+      mobileThumbnailUrl:
+        typeof r.mobile_thumbnail_url === "string" && r.mobile_thumbnail_url
+          ? r.mobile_thumbnail_url
+          : null,
     },
   };
 }
@@ -152,14 +162,14 @@ async function loadGamesPage(
   // The category filter itself is added only when one is chosen.
   let countQuery = supabase
     .from("games")
-    .select("id, categories!inner(slug)", { count: "exact", head: true })
+    .select("id, game_categories!inner(categories!inner(slug))", { count: "exact", head: true })
     .eq("is_published", true);
 
   let listQuery = supabase.from("games").select(GAME_COLUMNS_INNER).eq("is_published", true);
 
   if (category) {
-    countQuery = countQuery.eq("categories.slug", category);
-    listQuery = listQuery.eq("categories.slug", category);
+    countQuery = countQuery.eq("game_categories.categories.slug", category);
+    listQuery = listQuery.eq("game_categories.categories.slug", category);
   }
   if (device) {
     countQuery = countQuery.contains("devices", [device]);
@@ -266,7 +276,7 @@ async function loadRelatedGames(
     .from("games")
     .select(GAME_COLUMNS_INNER)
     .eq("is_published", true)
-    .eq("categories.slug", categorySlug)
+    .eq("game_categories.categories.slug", categorySlug)
     .neq("slug", excludeSlug)
     .order("play_count", { ascending: false })
     .order("id")
@@ -455,7 +465,7 @@ async function loadCategoryGames(categorySlug: string, limit: number): Promise<G
     .from("games")
     .select(GAME_COLUMNS_INNER)
     .eq("is_published", true)
-    .eq("categories.slug", categorySlug)
+    .eq("game_categories.categories.slug", categorySlug)
     .order("play_count", { ascending: false })
     .order("id")
     .limit(limit);

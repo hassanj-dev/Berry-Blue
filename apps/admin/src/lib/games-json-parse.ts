@@ -16,6 +16,8 @@ export type ParsedGame = {
   previewUrl: string;
   embedUrl: string;
   categoryId: string;
+  // All categories of the game, main one first (1 to 3). categoryId is always categoryIds[0].
+  categoryIds: string[];
   tags: string[];
   devices: string[];
 };
@@ -215,7 +217,19 @@ export function parseGameItem(
   const genreCategory = stringList(item.genres)
     .map((genre) => categories.byName.get(normalizeTag(genre)))
     .find((id) => !!id);
+  // "categories": ["Action", "Shooter"] (names or ids). The first one found is the main category.
+  const listed = [
+    ...new Set(
+      stringList(item.categories)
+        .map((value) => {
+          const v = value.trim();
+          return categories.ids.has(v) ? v : (categories.byName.get(normalizeTag(v)) ?? null);
+        })
+        .filter((id): id is string => !!id),
+    ),
+  ].slice(0, 3);
   const categoryId =
+    listed[0] ??
     (categories.ids.has(rawCategoryId) ? rawCategoryId : null) ??
     (categoryName ? categories.byName.get(normalizeTag(categoryName)) : null) ??
     genreCategory ??
@@ -239,6 +253,7 @@ export function parseGameItem(
       previewUrl,
       embedUrl,
       categoryId,
+      categoryIds: [categoryId, ...listed.filter((id) => id !== categoryId)].slice(0, 3),
       tags: pickTags(item),
       devices: pickDevices(item),
     },

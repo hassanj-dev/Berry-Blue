@@ -22,7 +22,7 @@ async function loadStats(): Promise<CategoryStats> {
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from("games")
-      .select("category_id, tags, thumbnail_url")
+      .select("category_id, tags, thumbnail_url, game_categories(category_id)")
       .eq("is_published", true)
       .order("play_count", { ascending: false })
       .order("id")
@@ -31,12 +31,15 @@ async function loadStats(): Promise<CategoryStats> {
 
     const rows = data ?? [];
     for (const row of rows) {
-      const id = String(row.category_id);
-      counts.set(id, (counts.get(id) ?? 0) + 1);
+      const joined: string[] = Array.isArray(row.game_categories)
+        ? row.game_categories.map((c: { category_id: unknown }) => String(c.category_id))
+        : [];
+      const ids = joined.length > 0 ? [...new Set(joined)] : [String(row.category_id)];
+      for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
       const thumb = typeof row.thumbnail_url === "string" ? row.thumbnail_url : "";
       if (!thumb) continue;
       const tags = Array.isArray(row.tags) ? row.tags.map(String) : [];
-      for (const key of [id, ...tags]) {
+      for (const key of [...ids, ...tags]) {
         if (!thumbs.has(key)) thumbs.set(key, thumb);
       }
     }

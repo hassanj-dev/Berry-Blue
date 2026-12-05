@@ -19,8 +19,9 @@ export type GameDefaults = {
   thumbnailUrl: string;
   previewUrl: string;
   thumbFocusX: number;
-  categoryId: string;
+  categoryIds: string[];
   tags: string;
+  mobileThumbnailUrl: string;
 };
 
 export type CategoryOption = { id: string; name: string };
@@ -89,6 +90,12 @@ export function GameEditForm({
   const [description, setDescription] = useState(game.description);
   const [metaTitle, setMetaTitle] = useState(game.metaTitle);
   const [metaDescription, setMetaDescription] = useState(game.metaDescription);
+  // Main category first, then up to two extra ones ("" = not chosen).
+  const [cats, setCats] = useState<string[]>([
+    game.categoryIds[0] ?? "",
+    game.categoryIds[1] ?? "",
+    game.categoryIds[2] ?? "",
+  ]);
 
   const [focus, setFocus] = useState(game.thumbFocusX);
   const [thumbLink, setThumbLink] = useState("");
@@ -96,10 +103,22 @@ export function GameEditForm({
   const [preview, setPreview] = useState(game.thumbnailUrl);
   const [localUrl, setLocalUrl] = useState<string | null>(null);
 
+  const [mobileLocal, setMobileLocal] = useState<string | null>(null);
+  const [mobileError, setMobileError] = useState("");
+  const [removeMobile, setRemoveMobile] = useState(false);
+  const mobileInput = useRef<HTMLInputElement>(null);
+
   const [videoLink, setVideoLink] = useState("");
   const [videoError, setVideoError] = useState("");
   const [removeVideo, setRemoveVideo] = useState(false);
   const [localVideo, setLocalVideo] = useState<string | null>(null);
+
+  useEffect(
+    () => () => {
+      if (mobileLocal) URL.revokeObjectURL(mobileLocal);
+    },
+    [mobileLocal],
+  );
 
   const [titleTouched, setTitleTouched] = useState(false);
   const videoInput = useRef<HTMLInputElement>(null);
@@ -121,12 +140,17 @@ export function GameEditForm({
   const titleError = titleTouched && title.trim() === "" ? "Title is required." : "";
   const thumbLinkError = isHttps(thumbLink) ? "" : "The link must start with https://";
   const videoLinkError = isHttps(videoLink) ? "" : "The link must start with https://";
+  const pickedCats = cats.filter(Boolean);
+  const hasDuplicateCats = new Set(pickedCats).size !== pickedCats.length;
   const hasErrors =
     title.trim() === "" ||
     Boolean(thumbLinkError) ||
     Boolean(videoLinkError) ||
     Boolean(imageError) ||
-    Boolean(videoError);
+    Boolean(videoError) ||
+    Boolean(mobileError) ||
+    cats[0] === "" ||
+    hasDuplicateCats;
 
   // Same order as the server: a chosen file, then "remove", then a pasted link, else what is saved now.
   const pastedVideo = videoLink.trim() !== "" && !videoLinkError ? videoLink.trim() : "";
@@ -136,6 +160,7 @@ export function GameEditForm({
     <form action={formAction} className="flex max-w-6xl flex-col gap-5">
       <input type="hidden" name="gameId" value={game.id} />
       {removeVideo ? <input type="hidden" name="removePreview" value="1" /> : null}
+      {removeMobile ? <input type="hidden" name="removeMobileThumbnail" value="1" /> : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start">
         {/* Left: the text of the game and its SEO */}
@@ -174,20 +199,37 @@ export function GameEditForm({
           <Card className="flex flex-col gap-4">
             <h2 className="text-base font-semibold">Category and tags</h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Category">
-                <select
-                  name="categoryId"
-                  required
-                  defaultValue={game.categoryId}
-                  className={inputClass}
-                >
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.id}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <fieldset className="flex flex-col gap-1.5">
+                <legend className="mb-1.5 text-sm font-medium">Categories</legend>
+                {[0, 1, 2].map((i) => (
+                  <select
+                    key={i}
+                    name="categoryIds"
+                    required={i === 0}
+                    aria-label={i === 0 ? "Main category" : `Extra category ${i}`}
+                    value={cats[i] ?? ""}
+                    onChange={(event) =>
+                      setCats((prev) => {
+                        const next = [...prev];
+                        next[i] = event.target.value;
+                        return next;
+                      })
+                    }
+                    className={inputClass}
+                  >
+                    <option value="">{i === 0 ? "Choose the main category" : "None"}</option>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
+                    ))}
+                  </select>
+                ))}
+                <span className="text-xs text-muted">
+                  The first one is the main category. Up to 3, each only once.
+                </span>
+                <FieldError>{hasDuplicateCats ? "Pick each category only once." : ""}</FieldError>
+              </fieldset>
               <Field
                 label="Tags"
                 hint="Separate with commas. Pick from the suggestions so the tag matches a category (for example cat, dress-up, 2-player)."
@@ -349,6 +391,78 @@ export function GameEditForm({
               </span>
               <FieldError>{thumbLinkError}</FieldError>
             </label>
+          </Card>
+
+          <Card className="flex flex-col gap-4">
+            <h2 className="text-base font-semibold">Mobile image (square)</h2>
+            <p className="-mt-2 text-xs text-muted">
+              Phones show the game cards as squares. Upload a square image here, or leave it empty
+              and phones use the thumbnail above.
+            </p>
+
+            <div className="relative aspect-square w-40 overflow-hidden rounded-2xl border border-border bg-background">
+              {mobileLocal || (!removeMobile && game.mobileThumbnailUrl) ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={mobileLocal ?? game.mobileThumbnailUrl}
+                  alt="Mobile image preview"
+                  className="absolute inset-0 size-full object-cover"
+                />
+              ) : (
+                <div className="absolute inset-0 grid place-items-center p-2 text-center text-xs text-muted">
+                  {removeMobile ? "Will be removed when you save." : "No mobile image yet."}
+                </div>
+              )}
+            </div>
+
+            <label className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">Upload a mobile image</span>
+              <input
+                ref={mobileInput}
+                type="file"
+                name="mobileThumbnail"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                className={fileClass}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  setMobileError("");
+                  if (!file) {
+                    setMobileLocal(null);
+                    return;
+                  }
+                  if (!IMAGE_TYPES.includes(file.type)) {
+                    setMobileError("Use a JPG, PNG, WebP, GIF or AVIF image.");
+                  } else if (file.size > MAX_IMAGE_BYTES) {
+                    setMobileError("The image must be smaller than 5 MB.");
+                  }
+                  setRemoveMobile(false);
+                  setMobileLocal(URL.createObjectURL(file));
+                }}
+              />
+              <span className="text-xs text-muted">
+                Square works best. Other shapes are cropped to a square (800 x 800). Max 5 MB.
+              </span>
+              <FieldError>{mobileError}</FieldError>
+            </label>
+
+            {game.mobileThumbnailUrl || mobileLocal ? (
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={removeMobile}
+                  onChange={(event) => {
+                    setRemoveMobile(event.target.checked);
+                    if (event.target.checked) {
+                      setMobileLocal(null);
+                      setMobileError("");
+                      if (mobileInput.current) mobileInput.current.value = "";
+                    }
+                  }}
+                  className="size-4 accent-[var(--brand)]"
+                />
+                Remove the mobile image
+              </label>
+            ) : null}
           </Card>
 
           <Card className="flex flex-col gap-4">

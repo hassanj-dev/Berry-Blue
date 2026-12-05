@@ -203,6 +203,28 @@ export async function processGames(
       continue;
     }
 
+    if (g.categoryIds.length > 1) {
+      const { data: row } = await supabase
+        .from("games")
+        .select("id")
+        .eq("slug", g.slug)
+        .maybeSingle();
+      const { error: extraError } = row
+        ? await supabase.rpc("set_game_categories", {
+            p_game_id: row.id,
+            p_category_ids: g.categoryIds,
+            p_admin_id: adminId,
+          })
+        : { error: { message: "game not found" } };
+      if (extraError) {
+        console.error(`extra categories of "${g.slug}" not saved:`, extraError.message);
+        report(
+          "added",
+          "Added, but only the main category was saved. Edit the game to add the rest.",
+        );
+        continue;
+      }
+    }
     report("added");
   }
 

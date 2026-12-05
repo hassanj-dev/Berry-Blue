@@ -34,13 +34,24 @@ export default async function EditGamePage({ params }: Props) {
   const { data, error } = await supabase
     .from("games")
     .select(
-      "id, slug, title, description, meta_title, meta_description, thumbnail_url, preview_url, thumb_focus_x, category_id, tags",
+      "id, slug, title, description, meta_title, meta_description, thumbnail_url, preview_url, thumb_focus_x, category_id, tags, mobile_thumbnail_url",
     )
     .eq("id", id)
     .maybeSingle();
 
   if (error) throw new Error(`game load failed: ${error.message}`);
   if (!data) notFound();
+
+  // Categories of this game, main one first. Games without join rows fall back to category_id.
+  const { data: joinRows, error: joinError } = await supabase
+    .from("game_categories")
+    .select("category_id, position")
+    .eq("game_id", id)
+    .order("position");
+  if (joinError) throw new Error(`game categories failed: ${joinError.message}`);
+  const joined = (joinRows ?? []).map((row) => row.category_id as string);
+  const categoryIds =
+    joined.length > 0 ? joined : data.category_id ? [data.category_id as string] : [];
 
   return (
     <div>
@@ -56,8 +67,9 @@ export default async function EditGamePage({ params }: Props) {
           thumbnailUrl: data.thumbnail_url as string,
           previewUrl: (data.preview_url as string | null) ?? "",
           thumbFocusX: (data.thumb_focus_x as number | null) ?? 50,
-          categoryId: (data.category_id as string | null) ?? "",
+          categoryIds,
           tags: ((data.tags as string[] | null) ?? []).join(", "),
+          mobileThumbnailUrl: (data.mobile_thumbnail_url as string | null) ?? "",
         }}
         categories={(categoryRows ?? []) as { id: string; name: string }[]}
         tagOptions={(tagRows ?? []) as { slug: string; name: string }[]}

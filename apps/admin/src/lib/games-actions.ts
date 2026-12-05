@@ -10,6 +10,7 @@ import {
   processAndUpload,
   removeUploadedImage,
   removeUploadedVideo,
+  mobileThumbnailImage,
   thumbnailImage,
   uploadPreviewVideo,
 } from "@/lib/image-upload";
@@ -71,7 +72,10 @@ const editSchema = z.object({
   description: z.string().trim().max(2000, "Description is too long (2000 max)."),
   metaTitle: z.string().trim().max(70, "SEO title is too long (70 max)."),
   metaDescription: z.string().trim().max(160, "SEO description is too long (160 max)."),
-  categoryId: z.uuid("Choose a category."),
+  categoryIds: z
+    .array(z.uuid())
+    .min(1, "Choose a category.")
+    .max(3, "A game can have at most 3 categories."),
   thumbFocusX: z.coerce.number().int().min(0).max(100),
   tags: z.string(),
   thumbnailUrl: z
@@ -125,7 +129,7 @@ export async function updateGame(_prev: EditGameState, formData: FormData): Prom
     description: text(formData, "description"),
     metaTitle: text(formData, "metaTitle"),
     metaDescription: text(formData, "metaDescription"),
-    categoryId: text(formData, "categoryId"),
+    categoryIds: [...new Set(formData.getAll("categoryIds").map(String).filter(Boolean))],
     thumbFocusX: text(formData, "thumbFocusX") || "50",
     tags: text(formData, "tags"),
     thumbnailUrl: text(formData, "thumbnailUrl"),
@@ -140,7 +144,7 @@ export async function updateGame(_prev: EditGameState, formData: FormData): Prom
 
   const { data: current, error: loadError } = await supabase
     .from("games")
-    .select("thumbnail_url, preview_url")
+    .select("thumbnail_url, preview_url, mobile_thumbnail_url")
     .eq("id", input.gameId)
     .maybeSingle();
   if (loadError || !current) return { error: "That game was not found." };
@@ -192,7 +196,7 @@ export async function updateGame(_prev: EditGameState, formData: FormData): Prom
     p_meta_title: input.metaTitle,
     p_meta_description: input.metaDescription,
     p_thumbnail_url: newThumbnail,
-    p_category_id: input.categoryId,
+    p_category_id: input.categoryIds[0],
     p_tags: tagResult.tags,
     p_admin_id: admin.id,
   });
@@ -202,6 +206,17 @@ export async function updateGame(_prev: EditGameState, formData: FormData): Prom
     if (uploaded && newThumbnail) await removeUploadedImage(spec, newThumbnail);
     if (uploadedVideo && newPreview) await removeUploadedVideo(newPreview);
     return { error: "Could not save the game." };
+  }
+
+  // The full list (main category first). update_game_details above already set the main one.
+  const { error: categoriesError } = await supabase.rpc("set_game_categories", {
+    p_game_id: input.gameId,
+    p_category_ids: input.categoryIds,
+    p_admin_id: admin.id,
+  });
+  if (categoriesError) {
+    console.error("set_game_categories failed:", categoriesError.message);
+    return { error: "The game was saved, but the categories could not be saved. Try again." };
   }
 
   // Not part of the audited edit either: the preview video is only an extra on the cards and the banner.
@@ -233,6 +248,40 @@ export async function updateGame(_prev: EditGameState, formData: FormData): Prom
     .update({ needs_review: false })
     .eq("id", input.gameId);
   if (reviewError) console.error("needs_review update failed:", reviewError.message);
+
+  // Square mobile image: a chosen file wins over "remove". Saved after the game itself, like the video.
+  const mobileFile = formData.get("mobileThumbnail");
+  const removeMobile = text(formData, "removeMobileThumbnail") === "1";
+  if (isRealFile(mobileFile) || removeMobile) {
+    const mobileSpec = mobileThumbnailImage(input.gameId);
+    const currentMobile = (current.mobile_thumbnail_url as string | null) ?? null;
+    let nextMobile: string | null = null;
+
+    if (isRealFile(mobileFile)) {
+      try {
+        nextMobile = await processAndUpload(mobileFile, mobileSpec);
+      } catch (error) {
+        const reason = error instanceof UserError ? error.message : "Could not process the image.";
+        if (!(error instanceof UserError)) console.error("mobile image failed:", error);
+        return { error: `The game was saved, but the mobile image was not: ${reason}` };
+      }
+    }
+
+    const { error: mobileError } = await supabase
+      .from("games")
+      .update({ mobile_thumbnail_url: nextMobile })
+      .eq("id", input.gameId);
+    if (mobileError) {
+      console.error("mobile_thumbnail_url update failed:", mobileError.message);
+      if (nextMobile && nextMobile !== currentMobile) {
+        await removeUploadedImage(mobileSpec, nextMobile);
+      }
+      return { error: "The game was saved, but the mobile image could not be saved." };
+    }
+    if (currentMobile && currentMobile !== nextMobile) {
+      await removeUploadedImage(mobileSpec, currentMobile);
+    }
+  }
 
   if (newThumbnail && newThumbnail !== current.thumbnail_url) {
     await removeUploadedImage(spec, current.thumbnail_url as string);

@@ -45,6 +45,19 @@ export function thumbnailImage(gameId: string): ImageSpec {
   };
 }
 
+// Square image for phones. Its own folder, because the thumbnail job cleans up games/<id>/.
+export function mobileThumbnailImage(gameId: string): ImageSpec {
+  return {
+    bucket: "thumbnails",
+    folder: `mobile/${gameId}`,
+    namePrefix: "mobile-",
+    width: 800,
+    height: 800,
+    quality: 85,
+    fit: "cover",
+  };
+}
+
 export function isRealFile(value: FormDataEntryValue | null): value is File {
   return value instanceof File && value.size > 0;
 }

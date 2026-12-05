@@ -1,4 +1,5 @@
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import type { Game } from "@berryblue/shared";
 import { CardPreview } from "@/components/game/CardPreview";
@@ -18,6 +19,8 @@ export type GameCardData = Pick<
   | "thumbFocusX"
   | "previewUrl"
 > & {
+  // Square image for phones (optional: cards built from older data just use thumbnailUrl).
+  mobileThumbnailUrl?: string | null | undefined;
   description?: string | undefined;
   playCount?: number | undefined;
   likeCount?: number | undefined;
@@ -140,6 +143,26 @@ export function GameCard({
   const hasStats = game.playCount !== undefined && game.likeCount !== undefined;
   const medal = rank ? MEDALS[rank] : undefined;
 
+  // Phones show this card as a square, so a game with its own square image uses it there
+  // (landscape cards only: the portrait card is 4:5 on every screen).
+  let picture: ReactNode = null;
+  if (game.mobileThumbnailUrl && shape === "landscape") {
+    const common = { alt: "", fill: true as const, sizes, quality: 85, priority };
+    const desktop = getImageProps({
+      ...common,
+      src: game.thumbnailUrl,
+      className: "card-thumb object-cover",
+      style: { objectPosition: `${game.thumbFocusX ?? 50}% 50%` },
+    }).props;
+    const mobile = getImageProps({ ...common, src: game.mobileThumbnailUrl }).props;
+    picture = (
+      <picture>
+        <source media="(max-width: 767px)" srcSet={mobile.srcSet} sizes={sizes} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img {...desktop} alt="" />
+      </picture>
+    );
+  }
   return (
     <article
       className={
@@ -147,16 +170,18 @@ export function GameCard({
         (shape === "portrait" ? "aspect-[4/5]" : "aspect-square md:aspect-video")
       }
     >
-      <Image
-        src={game.thumbnailUrl}
-        alt=""
-        fill
-        sizes={sizes}
-        quality={85}
-        priority={priority}
-        className="card-thumb object-cover"
-        style={{ objectPosition: `${game.thumbFocusX ?? 50}% 50%` }}
-      />
+      {picture ?? (
+        <Image
+          src={game.thumbnailUrl}
+          alt=""
+          fill
+          sizes={sizes}
+          quality={85}
+          priority={priority}
+          className="card-thumb object-cover"
+          style={{ objectPosition: `${game.thumbFocusX ?? 50}% 50%` }}
+        />
+      )}
       <ThumbBlock title={game.title} className="absolute inset-0 text-5xl" />
       {game.previewUrl ? <CardPreview src={game.previewUrl} focusX={game.thumbFocusX} /> : null}
       <div

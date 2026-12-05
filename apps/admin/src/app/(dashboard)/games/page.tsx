@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { Pagination, paginate } from "@/components/ui/Pagination";
+import { DeleteGameButton } from "@/components/DeleteGameButton";
+import { deletePendingGame } from "@/lib/games-delete-action";
 import { setPublished } from "@/lib/games-actions";
 import { createSecretClient } from "@/lib/supabase/secret";
 
@@ -103,6 +105,12 @@ function GameItem({ game }: { game: GameRow }) {
             {live ? "Unpublish" : "Publish"}
           </button>
         </form>
+        {!live && (
+          <form action={deletePendingGame}>
+            <input type="hidden" name="gameId" value={game.id} />
+            <DeleteGameButton title={game.title} />
+          </form>
+        )}
       </div>
     </li>
   );
@@ -121,7 +129,8 @@ export default async function GamesPage({ searchParams }: { searchParams: Search
     .select(
       "id, slug, title, provider, is_published, thumbnail_url, categories(name), game_health(last_ok, last_checked_at, last_error, consecutive_failures)",
     )
-    .order("title")
+    .order("is_published", { ascending: true })
+    .order("updated_at", { ascending: false })
     .order("id")
     .limit(500);
 
@@ -137,25 +146,73 @@ export default async function GamesPage({ searchParams }: { searchParams: Search
       )
     : all;
 
-  const published = matches.filter((g) => g.is_published);
+  const published = matches
+    .filter((g) => g.is_published)
+    .sort((a, b) => a.title.localeCompare(b.title));
   const pending = matches.filter((g) => !g.is_published);
   const shown = tab === "pending" ? pending : published;
 
   const { page, totalPages, visible } = paginate(shown, first(params.page));
 
   const suffix = query ? "&q=" + encodeURIComponent(query) : "";
+  const imported = Number(first(params.imported)) || 0;
+  const importedSkipped = Number(first(params.skipped)) || 0;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Games ({all.length})</h1>
-        <Link
-          href="/games/new"
-          className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
-        >
-          Add game by link
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/games/import"
+            className="rounded-xl border border-border bg-surface px-4 py-2 text-sm font-semibold hover:border-brand"
+          >
+            Import JSON
+          </Link>
+          <Link
+            href="/games/new"
+            className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+          >
+            Add game by link
+          </Link>
+        </div>
       </div>
+
+      {first(params.deleted) === "1" && (
+        <div
+          role="status"
+          className="rounded-2xl border border-green-500/40 bg-green-500/10 px-4 py-3 text-sm text-green-500"
+        >
+          Game deleted.
+        </div>
+      )}
+      {first(params.delete_failed) === "1" && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-danger/40 px-4 py-3 text-sm text-danger"
+        >
+          Could not delete the game. Only Pending games can be deleted (Unpublish a live game
+          first). Check the server log if it keeps failing.
+        </div>
+      )}
+
+      {imported > 0 && tab === "pending" && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-green-500/40 bg-green-500/10 px-4 py-3 text-sm text-green-500"
+        >
+          <span>
+            <strong>{imported}</strong> {imported === 1 ? "game" : "games"} imported. Check them
+            below, then press Publish.
+            {importedSkipped > 0 && (
+              <span className="text-muted"> ({importedSkipped} skipped: already in the list.)</span>
+            )}
+          </span>
+          <Link href="/games/import" className="font-medium underline">
+            Import more
+          </Link>
+        </div>
+      )}
 
       <nav aria-label="Games">
         <ul className="flex flex-wrap gap-2">
@@ -215,7 +272,8 @@ export default async function GamesPage({ searchParams }: { searchParams: Search
 
       {tab === "pending" && (
         <p className="text-sm text-muted">
-          Not live on the site. Edit a game (thumbnail, title, tags), then press Publish.
+          Not live on the site. Newest first. Edit a game (thumbnail, title, tags), then press
+          Publish.
         </p>
       )}
 

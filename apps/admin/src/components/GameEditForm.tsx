@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/Card";
 import { TagPicker, type TagOption } from "@/components/TagPicker";
 import { cn } from "@/lib/cn";
 import { updateGame, type EditGameState } from "@/lib/games-actions";
+import { AiEnhancePanel } from "@/components/AiEnhancePanel";
+import { MobileImagePanel } from "@/components/MobileImagePanel";
 
 export type GameDefaults = {
   id: string;
@@ -167,6 +169,19 @@ export function GameEditForm({
         <div className="flex min-w-0 flex-col gap-5">
           <Card className="flex flex-col gap-4">
             <h2 className="text-base font-semibold">Details</h2>
+            <AiEnhancePanel
+              current={{ title, description, metaTitle, metaDescription }}
+              tags={game.tags}
+              categoryNames={pickedCats
+                .map((id) => categories.find((c) => c.id === id)?.name ?? "")
+                .filter(Boolean)}
+              onApply={(field, value) => {
+                if (field === "title") setTitle(value);
+                else if (field === "description") setDescription(value);
+                else if (field === "metaTitle") setMetaTitle(value);
+                else setMetaDescription(value);
+              }}
+            />
             <label className="flex flex-col gap-1.5">
               <Label right={<Counter value={title} max={100} />}>Title</Label>
               <input
@@ -400,6 +415,17 @@ export function GameEditForm({
               and phones use the thumbnail above.
             </p>
 
+            <MobileImagePanel
+              gameId={game.id}
+              onGenerated={(file) => {
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                if (mobileInput.current) mobileInput.current.files = dt.files;
+                setMobileError("");
+                setRemoveMobile(false);
+                setMobileLocal(URL.createObjectURL(file));
+              }}
+            />
             <div className="relative aspect-square w-40 overflow-hidden rounded-2xl border border-border bg-background">
               {mobileLocal || (!removeMobile && game.mobileThumbnailUrl) ? (
                 // eslint-disable-next-line @next/next/no-img-element

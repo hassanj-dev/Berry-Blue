@@ -12,6 +12,8 @@ import {
   ScrollText,
   Shapes,
   ShieldCheck,
+  Smartphone,
+  Sparkles,
   Tag,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +32,8 @@ const items: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/category-images", label: "Category images", icon: ImageIcon },
   { href: "/tags", label: "Tags", icon: Tag },
   { href: "/reports", label: "Reports", icon: Flag },
+  { href: "/ai-models", label: "AI models", icon: Sparkles },
+  { href: "/mobile-images", label: "Mobile images", icon: Smartphone },
   { href: "/audit-logs", label: "Audit log", icon: ScrollText },
 ];
 

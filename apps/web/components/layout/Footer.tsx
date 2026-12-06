@@ -6,6 +6,13 @@ import { Logo } from "@/components/layout/Logo";
 import { siteConfig } from "@/lib/site";
 import { socialLinks } from "@/lib/social";
 
+// The shop lives on its own subdomain (Fourthwall), so it is an external link.
+// Tip: you can move this into siteConfig (e.g. siteConfig.shopUrl) to reuse it elsewhere.
+const SHOP_URL = "https://shop.berryblue.online";
+
+// True for absolute URLs (https://...), which should use a plain <a> instead of next/link.
+const isExternal = (href: string) => /^https?:\/\//.test(href);
+
 // An empty href means the page does not exist yet: the name is shown without a link.
 const columns = [
   {
@@ -38,7 +45,7 @@ const columns = [
       { label: "footer.faqs", href: "/faqs" },
       { label: "footer.gameGuides", href: "/guides" },
       { label: "footer.blog", href: "/blog" },
-      { label: "footer.shop", href: "" },
+      { label: "footer.shop", href: SHOP_URL as string },
     ],
   },
 ] as const;
@@ -101,9 +108,15 @@ export function Footer() {
               {column.items.map((item) => (
                 <li key={item.label}>
                   {item.href ? (
-                    <Link href={item.href} className={linkClass}>
-                      {t(item.label)}
-                    </Link>
+                    isExternal(item.href) ? (
+                      <a href={item.href} target="_blank" rel="noopener" className={linkClass}>
+                        {t(item.label)}
+                      </a>
+                    ) : (
+                      <Link href={item.href} className={linkClass}>
+                        {t(item.label)}
+                      </Link>
+                    )
                   ) : (
                     <span className={"cursor-default " + linkClass} title={t("footer.comingSoon")}>
                       {t(item.label)}

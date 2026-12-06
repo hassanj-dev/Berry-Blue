@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Field, fileClass, inputClass, textareaClass } from "@/components/ui/Field";
+import { Field, inputClass, textareaClass } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { TagPicker, type TagOption } from "@/components/TagPicker";
@@ -25,11 +25,22 @@ export type GameDefaults = {
   categoryIds: string[];
   tags: string;
   mobileThumbnailUrl: string;
+  isPublished: boolean;
 };
 
 export type CategoryOption = { id: string; name: string };
 
 const initialState: EditGameState = { error: null };
+
+// The text fields that are kept as a draft, so a refresh does not lose them.
+type DraftValues = {
+  title: string;
+  description: string;
+  metaTitle: string;
+  metaDescription: string;
+  cats: string[];
+  focus: number;
+};
 
 // Same limits as the server (lib/games-actions.ts, lib/image-upload.ts). The server checks them again.
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -219,6 +230,11 @@ export function GameEditForm({
 
   const [titleTouched, setTitleTouched] = useState(false);
 
+  // Which button was pressed (Save changes or Publish), and the draft that is brought back after a refresh.
+  const [intent, setIntent] = useState<"save" | "publish">("save");
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
+
   // Free the temporary preview links of chosen files.
   useEffect(
     () => () => {
@@ -254,14 +270,18 @@ export function GameEditForm({
     cats[0] === "" ||
     hasDuplicateCats;
 
-  // True when something on the page is different from what is saved. (Tags are not counted.)
-  const dirty =
+  // True when the text, categories or card focus differ from what is saved.
+  const textDirty =
     title !== game.title ||
     description !== game.description ||
     metaTitle !== game.metaTitle ||
     metaDescription !== game.metaDescription ||
     focus !== game.thumbFocusX ||
-    cats.some((id, index) => id !== (game.categoryIds[index] ?? "")) ||
+    cats.some((id, index) => id !== (game.categoryIds[index] ?? ""));
+
+  // True when something on the page is different from what is saved. (Tags are not counted.)
+  const dirty =
+    textDirty ||
     Boolean(localUrl) ||
     thumbLink.trim() !== "" ||
     Boolean(mobileLocal) ||
@@ -280,6 +300,97 @@ export function GameEditForm({
 
   const hasMobileImage =
     Boolean(mobileLocal) || (!removeMobile && Boolean(game.mobileThumbnailUrl));
+
+  // Back goes to the list this game belongs to.
+  const backHref = game.isPublished ? "/games?tab=published" : "/games?tab=pending";
+  const draftKey = `game-draft:${game.id}`;
+  // Which saved version a draft was made from. A draft of an older version is thrown away.
+  const draftBase = JSON.stringify([
+    game.title,
+    game.description,
+    game.metaTitle,
+    game.metaDescription,
+    game.thumbFocusX,
+    game.categoryIds,
+  ]);
+
+  // 1) After a refresh, bring back the unsaved text.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(draftKey);
+      if (raw) {
+        const draft = JSON.parse(raw) as { base?: string; values?: Partial<DraftValues> };
+        const v = draft.values;
+        if (
+          draft.base === draftBase &&
+          v &&
+          typeof v.title === "string" &&
+          typeof v.description === "string" &&
+          typeof v.metaTitle === "string" &&
+          typeof v.metaDescription === "string" &&
+          Array.isArray(v.cats) &&
+          typeof v.focus === "number"
+        ) {
+          setTitle(v.title);
+          setDescription(v.description);
+          setMetaTitle(v.metaTitle);
+          setMetaDescription(v.metaDescription);
+          setCats(v.cats.map(String));
+          setFocus(v.focus);
+          setDraftRestored(true);
+        } else {
+          window.localStorage.removeItem(draftKey);
+        }
+      }
+    } catch {
+      /* storage is not available: no draft */
+    }
+    setDraftReady(true);
+  }, [draftKey, draftBase]);
+
+  // 2) Keep the draft up to date while you type. It is removed when nothing differs from the saved game.
+  useEffect(() => {
+    if (!draftReady) return;
+    try {
+      if (textDirty) {
+        const values: DraftValues = { title, description, metaTitle, metaDescription, cats, focus };
+        window.localStorage.setItem(draftKey, JSON.stringify({ base: draftBase, values }));
+      } else {
+        window.localStorage.removeItem(draftKey);
+      }
+    } catch {
+      /* storage is full or blocked: ignore */
+    }
+  }, [
+    draftReady,
+    draftKey,
+    draftBase,
+    textDirty,
+    title,
+    description,
+    metaTitle,
+    metaDescription,
+    cats,
+    focus,
+  ]);
+
+  // 3) Warn before closing the tab or refreshing with unsaved changes.
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function discardDraft() {
+    setTitle(game.title);
+    setDescription(game.description);
+    setMetaTitle(game.metaTitle);
+    setMetaDescription(game.metaDescription);
+    setCats([game.categoryIds[0] ?? "", game.categoryIds[1] ?? "", game.categoryIds[2] ?? ""]);
+    setFocus(game.thumbFocusX);
+    setDraftRestored(false);
+  }
 
   function chooseThumbnail(file: File | null) {
     setImageError("");
@@ -364,8 +475,25 @@ export function GameEditForm({
   return (
     <form action={formAction} className="flex max-w-6xl flex-col gap-5">
       <input type="hidden" name="gameId" value={game.id} />
+      {/* Fallback for the clicked button. The button's own name/value (intent) wins on the server. */}
+      <input type="hidden" name="intentState" value={intent} />
       {removeVideo ? <input type="hidden" name="removePreview" value="1" /> : null}
       {removeMobile ? <input type="hidden" name="removeMobileThumbnail" value="1" /> : null}
+
+      {draftRestored ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm"
+        >
+          <span>
+            Your unsaved text was restored after the refresh. Pictures and videos you chose cannot
+            be restored.
+          </span>
+          <button type="button" className={smallButton} onClick={discardDraft}>
+            Discard draft
+          </button>
+        </div>
+      ) : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] lg:items-start">
         {/* Left: the text of the game and its SEO */}
@@ -895,11 +1023,41 @@ export function GameEditForm({
 
       {/* Stays at the bottom of the screen while the long form scrolls. */}
       <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-background/95 px-4 py-3 shadow-lg backdrop-blur">
-        <Button type="submit" disabled={pending || hasErrors}>
-          {pending ? "Saving..." : "Save changes"}
+        <Button
+          type="submit"
+          name="intent"
+          value="save"
+          variant="secondary"
+          onClick={() => setIntent("save")}
+          disabled={pending || hasErrors}
+        >
+          {pending && intent === "save" ? "Saving..." : "Save changes"}
         </Button>
-        <Link href="/games" className="text-sm text-muted hover:text-foreground">
-          Cancel
+        {game.isPublished ? (
+          <span className="rounded-full border border-green-500/40 px-4 py-2 text-sm font-medium text-green-500">
+            Live
+          </span>
+        ) : (
+          <Button
+            type="submit"
+            name="intent"
+            value="publish"
+            onClick={() => setIntent("publish")}
+            disabled={pending || hasErrors}
+          >
+            {pending && intent === "publish" ? "Publishing..." : "Publish"}
+          </Button>
+        )}
+        <Link
+          href={backHref}
+          onClick={(event) => {
+            if (dirty && !window.confirm("You have unsaved changes. Leave without saving?")) {
+              event.preventDefault();
+            }
+          }}
+          className="text-sm text-muted hover:text-foreground"
+        >
+          {game.isPublished ? "Back to published" : "Back to pending"}
         </Link>
         <span className="ml-auto flex items-center gap-2 text-xs">
           {hasErrors && !pending ? (

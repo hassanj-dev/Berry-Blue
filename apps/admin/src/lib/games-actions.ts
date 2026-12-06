@@ -287,7 +287,31 @@ export async function updateGame(_prev: EditGameState, formData: FormData): Prom
     await removeUploadedImage(spec, current.thumbnail_url as string);
   }
 
+  // Publish button: everything is saved above, now make the game live.
+  // "intent" comes from the clicked button. "intentState" is a fallback from a hidden input.
+  const publish = (text(formData, "intent") || text(formData, "intentState")) === "publish";
+  let publishFailed = false;
+  if (publish) {
+    const { error: publishError } = await supabase.rpc("set_game_published", {
+      p_game_id: input.gameId,
+      p_published: true,
+      p_admin_id: admin.id,
+    });
+    if (publishError) {
+      console.error("set_game_published failed:", publishError.message);
+      publishFailed = true;
+    }
+  }
+
   revalidatePath("/games");
+  revalidatePath(`/games/${input.gameId}`);
+  if (publish) revalidatePath("/overview");
   await refreshSite(["games"]);
-  redirect("/games");
+
+  if (publishFailed) {
+    return { error: "The game was saved, but it could not be published. Press Publish again." };
+  }
+
+  // Save stays on this page. Publish goes back to the Pending list.
+  redirect(publish ? "/games?tab=pending" : `/games/${input.gameId}`);
 }

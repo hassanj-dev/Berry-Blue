@@ -1,5 +1,5 @@
 import "server-only";
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { createSecretClient } from "@/lib/supabase/secret";
 
 // Needs these in apps/admin/.env.local (generate the pair once with: npx web-push generate-vapid-keys):

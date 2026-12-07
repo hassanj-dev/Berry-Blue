@@ -126,7 +126,7 @@ function RankMedal({ rank, medal, slug }: { rank: number; medal: Medal; slug: st
   return (
     <svg
       viewBox="0 0 64 76"
-      className="rb-medal h-[30px] w-[25px] overflow-visible drop-shadow-[0_2px_3px_rgba(0,0,0,0.75)] md:h-[38px] md:w-[32px]"
+      className="rb-medal h-[41px] w-[34px] overflow-visible drop-shadow-[0_2px_3px_rgba(0,0,0,0.75)] md:h-[46px] md:w-[39px]"
       aria-hidden="true"
     >
       <defs>
@@ -314,7 +314,7 @@ export function GameCard({
       {rank ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-0.5 top-0.5 z-10 md:left-1 md:top-1"
+          className="pointer-events-none absolute left-1 top-1 z-10 md:left-1.5 md:top-1.5"
         >
           {medal ? <RankMedal rank={rank} medal={medal} slug={game.slug} /> : null}
         </span>

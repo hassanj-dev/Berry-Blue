@@ -3,7 +3,7 @@
 import { Maximize, Minimize, Play } from "lucide-react";
 import { iconProps } from "@/components/game/icon-style";
 import Image from "next/image";
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { actionButton } from "@/components/game/action-styles";
 import { ThumbBlock } from "@/components/game/ThumbBlock";
 import { t } from "@/i18n";
@@ -46,6 +46,27 @@ function subscribeNothing() {
   return () => {};
 }
 
+// Orientation lock is not in every TypeScript DOM typing, so we call it through a cast.
+type LockableOrientation = ScreenOrientation & {
+  lock?: (orientation: "landscape") => Promise<void>;
+};
+
+async function lockLandscape() {
+  try {
+    await (screen.orientation as LockableOrientation).lock?.("landscape");
+  } catch {
+    // Not supported (iPhone Safari) or blocked. The game still plays in portrait.
+  }
+}
+
+function unlockOrientation() {
+  try {
+    screen.orientation?.unlock?.();
+  } catch {
+    // ignore
+  }
+}
+
 export function GamePlayer({
   gameId,
   slug,
@@ -72,7 +93,26 @@ export function GamePlayer({
     () => false,
   );
 
+  // When the player leaves fullscreen (Esc or the exit button), release the landscape lock.
+  useEffect(() => {
+    const onChange = () => {
+      if (!document.fullscreenElement) unlockOrientation();
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
   function handlePlay() {
+    // On phones, go fullscreen and landscape as soon as Play is tapped.
+    // This must run first, inside the tap, or the browser blocks it.
+    const isPhone = window.matchMedia("(max-width: 767px)").matches;
+    if (isPhone && document.fullscreenEnabled && !document.fullscreenElement) {
+      boxRef.current
+        ?.requestFullscreen()
+        .then(lockLandscape)
+        .catch(() => {});
+    }
+
     setPlaying(true);
     addRecent(slug);
 
@@ -93,6 +133,7 @@ export function GamePlayer({
         await document.exitFullscreen();
       } else {
         await boxRef.current?.requestFullscreen();
+        if (window.matchMedia("(max-width: 767px)").matches) await lockLandscape();
       }
     } catch (error) {
       console.error("Fullscreen failed:", error);
@@ -115,7 +156,7 @@ export function GamePlayer({
             src={embedUrl}
             title={t("game.playerTitle", { title })}
             sandbox={sandboxFor(embedUrl)}
-            allow="fullscreen"
+            allow="fullscreen; autoplay; gamepad"
             allowFullScreen
             className="absolute inset-0 size-full border-0"
           />

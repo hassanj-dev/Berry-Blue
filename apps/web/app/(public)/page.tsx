@@ -106,7 +106,13 @@ export default function HomePage() {
 
       {/* 10. Top 10 most played */}
       <Suspense fallback={<GameShelfSkeleton />}>
-        <GameShelf shelf="popular" limit={10} ranked title="Top 10 most played" />
+        <GameShelf
+          shelf="popular"
+          limit={10}
+          ranked
+          title="Top 10 most played"
+          href="/collections/top-10"
+        />
       </Suspense>
 
       {/* 11. Beauty games (8) */}

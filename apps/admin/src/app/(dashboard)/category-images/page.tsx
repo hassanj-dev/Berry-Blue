@@ -7,6 +7,15 @@ export const metadata: Metadata = { title: "Category images" };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
+// The homepage collections (/categories > Collections). The site reads the image under
+// the slug "collection-<name>". Keep these slugs in sync with apps/web/lib/collections.ts.
+const COLLECTIONS = [
+  { slug: "collection-trending", name: "Trending now" },
+  { slug: "collection-featured", name: "Featured games" },
+  { slug: "collection-new", name: "New games" },
+  { slug: "collection-top-10", name: "Top 10 most played" },
+];
+
 export default async function CategoryImagesPage({ searchParams }: { searchParams: SearchParams }) {
   await requireAdmin();
   const { q } = await searchParams;
@@ -41,6 +50,8 @@ export default async function CategoryImagesPage({ searchParams }: { searchParam
     .filter(([, c]) => c.name.toLowerCase().includes(query))
     .sort((a, b) => a[1].name.localeCompare(b[1].name, "en"));
 
+  const shownCollections = COLLECTIONS.filter((c) => c.name.toLowerCase().includes(query));
+
   return (
     <div className="flex flex-col gap-5">
       <h1 className="text-2xl font-bold">Category images</h1>
@@ -52,7 +63,7 @@ export default async function CategoryImagesPage({ searchParams }: { searchParam
         <input
           name="q"
           defaultValue={query}
-          placeholder="Find a category"
+          placeholder="Find a category or collection"
           className="w-full max-w-xs rounded-lg border border-border bg-background px-3 py-2 text-sm"
         />
         <button type="submit" className="rounded-lg border border-border px-3 text-sm">
@@ -60,22 +71,46 @@ export default async function CategoryImagesPage({ searchParams }: { searchParam
         </button>
       </form>
 
-      {shown.length === 0 ? (
-        <p className="text-muted">No category found.</p>
-      ) : (
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {shown.map(([slug, category]) => (
-            <li key={slug}>
-              <CategoryImageForm
-                slug={slug}
-                name={category.name}
-                imageUrl={uploaded.get(slug) ?? category.fallback}
-                removable={uploaded.has(slug)}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      {shownCollections.length > 0 ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-bold">Collections</h2>
+          <p className="text-sm text-muted">
+            Shown on the All categories page. Without an image, the cover of the first game is used.
+          </p>
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {shownCollections.map((collection) => (
+              <li key={collection.slug}>
+                <CategoryImageForm
+                  slug={collection.slug}
+                  name={collection.name}
+                  imageUrl={uploaded.get(collection.slug) ?? null}
+                  removable={uploaded.has(collection.slug)}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-bold">Categories</h2>
+        {shown.length === 0 ? (
+          <p className="text-muted">No category found.</p>
+        ) : (
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {shown.map(([slug, category]) => (
+              <li key={slug}>
+                <CategoryImageForm
+                  slug={slug}
+                  name={category.name}
+                  imageUrl={uploaded.get(slug) ?? category.fallback}
+                  removable={uploaded.has(slug)}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

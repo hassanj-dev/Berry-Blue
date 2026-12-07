@@ -4,6 +4,7 @@ import { listCategoryMappings, listProviderOptions, listUnmappedCategories } fro
 import { addCategoryMapping, deleteCategoryMapping } from "@/lib/mappings-actions";
 import { listCategories } from "@/lib/moderation";
 import { ProviderTabs } from "../ProviderTabs";
+import { CategoriesTabs, ShelvesTab } from "./ShelvesTab";
 
 export const metadata: Metadata = { title: "Category mappings" };
 
@@ -15,8 +16,18 @@ const buttonClass = "rounded-lg border border-border px-3 py-1.5 text-sm hover:b
 export default async function CategoriesPage({ searchParams }: { searchParams: SearchParams }) {
   await requireAdmin();
 
+  const params = await searchParams;
+  if (params.tab === "shelves") {
+    return (
+      <ShelvesTab
+        q={typeof params.q === "string" ? params.q : ""}
+        shelf={typeof params.shelf === "string" ? params.shelf : undefined}
+      />
+    );
+  }
+
   const providers = await listProviderOptions();
-  const { provider: wanted } = await searchParams;
+  const wanted = params.provider;
   const current = providers.find((p) => p.provider === wanted) ?? providers[0];
 
   if (!current) return <p className="text-muted">No providers registered.</p>;
@@ -30,6 +41,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: S
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold">Category mappings</h1>
+      <CategoriesTabs current="mappings" />
       <p className="text-sm text-muted">
         A mapping turns a provider category into one of our categories. Games from every provider
         that map to the same category appear together on the public site.

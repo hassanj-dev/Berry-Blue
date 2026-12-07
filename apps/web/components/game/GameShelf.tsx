@@ -16,6 +16,8 @@ type GameShelfProps = {
   title?: string;
   // Numbered 1, 2, 3...: the Top 10 look. Always a carousel on phones, 5 columns on big screens.
   ranked?: boolean;
+  // Where "View all" goes. Default: /games?sort=<shelf>.
+  href?: string;
 };
 
 // Card width on each screen, so the browser downloads the right image size and not a huge one.
@@ -35,6 +37,7 @@ export async function GameShelf({
   hideFirst = 0,
   title,
   ranked = false,
+  href,
 }: GameShelfProps) {
   const all = await getShelf(shelf, limit);
   const games = hideFirst > 0 ? all.slice(hideFirst) : all;
@@ -50,7 +53,7 @@ export async function GameShelf({
           {title ?? t(`home.shelves.${shelf}`)}
         </h2>
         <Link
-          href={"/games?sort=" + shelf}
+          href={href ?? "/games?sort=" + shelf}
           className="text-sm font-medium text-foreground/80 transition-colors hover:text-foreground"
         >
           {t("home.viewAll")}

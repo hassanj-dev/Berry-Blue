@@ -1,5 +1,5 @@
 import { getHomeBanners } from "@/lib/banners";
-import { getShelf, type Game } from "@/lib/games";
+import { getShelf, getShelfPicks, type Game } from "@/lib/games";
 import { HOME_FEATURED, HOME_SLIDES, HOME_TRENDING_LIMIT, HOME_TRENDING_SHOWN } from "@/lib/home";
 
 // One trending list is split between three places, so a visitor never sees the same game twice:
@@ -17,9 +17,11 @@ export type HomeTrending = {
 };
 
 export async function getHomeTrending(): Promise<HomeTrending> {
-  const [banners, all] = await Promise.all([
+  const [banners, all, picks, featuredAll] = await Promise.all([
     getHomeBanners(),
     getShelf("trending", HOME_TRENDING_LIMIT),
+    getShelfPicks("trending"),
+    getShelfPicks("featured"),
   ]);
 
   const inSlider = new Set<string>();
@@ -32,11 +34,20 @@ export async function getHomeTrending(): Promise<HomeTrending> {
     for (const game of all.slice(0, HOME_SLIDES)) inSlider.add(game.slug);
   }
 
-  const rest = all.filter((game) => !inSlider.has(game.slug));
+  // A game picked for "Trending now" is not repeated in "Featured".
+  const picked = new Set(picks.map((game) => game.id));
+  const featuredPicks = featuredAll.filter((game) => !picked.has(game.id));
+  const featuredPicked = new Set(featuredPicks.map((game) => game.id));
 
-  // A very small catalogue can run out of games. Then the section repeats games instead of vanishing.
-  const trending = (rest.length > 0 ? rest : all).slice(0, HOME_TRENDING_SHOWN);
-  const featured = rest.slice(HOME_TRENDING_SHOWN, HOME_TRENDING_SHOWN + HOME_FEATURED);
+  const notPicked = all.filter((game) => !picked.has(game.id) && !featuredPicked.has(game.id));
+  const rest = notPicked.filter((game) => !inSlider.has(game.slug));
+  const pool = rest.length > 0 ? rest : notPicked;
+
+  // Admin picks come first, in the admin's order. Auto games fill the rest of each row.
+  const shown = Math.max(HOME_TRENDING_SHOWN, Math.min(picks.length, 12));
+  const autoCount = Math.max(0, shown - picks.length);
+  const trending = [...picks, ...pool.slice(0, autoCount)].slice(0, shown);
+  const featured = [...featuredPicks, ...pool.slice(autoCount)].slice(0, HOME_FEATURED);
 
   return { trending, featured };
 }

@@ -43,39 +43,75 @@ const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFra
 const CARD_SIZES =
   "(min-width: 1280px) 16vw, (min-width: 1024px) 19vw, (min-width: 768px) 24vw, 46vw";
 
-// Ranks 1 to 3 get a hexagon medal with a ribbon (gold, silver, bronze).
+// Ranks 1 to 3 get a round rosette medal with a ribbon (1 gold, 2 purple, 3 sunset).
 // Ranks 4 and up get no badge.
 type Medal = {
+  glow: string | null;
   outerFrom: string;
   outerTo: string;
   innerFrom: string;
   innerTo: string;
-  num: string;
+  ribbonFrom: string;
+  ribbonTo: string;
+  ribbonDark: string;
+  numStroke: string;
+  sparkle: boolean;
 };
 
 const MEDALS: Record<number, Medal> = {
   1: {
-    outerFrom: "#FFE08A",
-    outerTo: "#E39A14",
-    innerFrom: "#FFD04D",
-    innerTo: "#F2A71B",
-    num: "#8A4B00",
+    glow: null,
+    outerFrom: "#FFE27A",
+    outerTo: "#F59A1B",
+    innerFrom: "#FFB347",
+    innerTo: "#F0562A",
+    ribbonFrom: "#FFEFA8",
+    ribbonTo: "#F6C744",
+    ribbonDark: "#E8A92B",
+    numStroke: "#9A3412",
+    sparkle: false,
   },
   2: {
-    outerFrom: "#FAFBFC",
-    outerTo: "#A3ACB6",
-    innerFrom: "#E3E7EB",
-    innerTo: "#B9C0C8",
-    num: "#4A525B",
+    glow: "#8B5CF6",
+    outerFrom: "#C4B5FD",
+    outerTo: "#6D28D9",
+    innerFrom: "#8B5CF6",
+    innerTo: "#4C1D95",
+    ribbonFrom: "#EDE9FE",
+    ribbonTo: "#B7A3F5",
+    ribbonDark: "#9F86EC",
+    numStroke: "#2E1065",
+    sparkle: true,
   },
   3: {
-    outerFrom: "#F6C4B6",
-    outerTo: "#C27565",
-    innerFrom: "#E9A594",
-    innerTo: "#CC8575",
-    num: "#8A3A30",
+    glow: "#EC4899",
+    outerFrom: "#FFC15A",
+    outerTo: "#F97316",
+    innerFrom: "#E040FB",
+    innerTo: "#6D28D9",
+    ribbonFrom: "#F9A8D4",
+    ribbonTo: "#C026D3",
+    ribbonDark: "#9333EA",
+    numStroke: "#3B0764",
+    sparkle: true,
   },
 };
+
+// The scalloped (flower) ring of the rosette: a circle with 12 soft bumps.
+const SCALLOP = (() => {
+  const points: string[] = [];
+  const steps = 96;
+  for (let i = 0; i < steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    const radius = 18.6 + 1.7 * Math.cos(angle * 12);
+    points.push(
+      (32 + radius * Math.cos(angle)).toFixed(2) + "," + (30 + radius * Math.sin(angle)).toFixed(2),
+    );
+  }
+  return points.join(" ");
+})();
+
+const SPARK = "M0,-3.2 L0.9,-0.9 L3.2,0 L0.9,0.9 L0,3.2 L-0.9,0.9 L-3.2,0 L-0.9,-0.9Z";
 
 // The gradient ids must be unique on the whole page: the same rank can appear in two lists,
 // so the game slug is part of the id (slugs are only a-z, 0-9 and dashes).
@@ -83,8 +119,8 @@ function RankMedal({ rank, medal, slug }: { rank: number; medal: Medal; slug: st
   const id = "rb-medal-" + rank + "-" + slug;
   return (
     <svg
-      viewBox="0 0 40 48"
-      className="h-9 w-[30px] drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]"
+      viewBox="0 0 64 76"
+      className="h-[30px] w-[25px] drop-shadow-[0_2px_3px_rgba(0,0,0,0.75)] md:h-[38px] md:w-[32px]"
       aria-hidden="true"
     >
       <defs>
@@ -97,32 +133,67 @@ function RankMedal({ rank, medal, slug }: { rank: number; medal: Medal; slug: st
           <stop offset="1" stopColor={medal.innerTo} />
         </linearGradient>
         <linearGradient id={id + "-ribbon"} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#3DDBA0" />
-          <stop offset="1" stopColor="#12A57E" />
+          <stop offset="0" stopColor={medal.ribbonFrom} />
+          <stop offset="1" stopColor={medal.ribbonTo} />
         </linearGradient>
+        {medal.glow ? (
+          <radialGradient id={id + "-glow"}>
+            <stop offset="0.55" stopColor={medal.glow} stopOpacity="0.9" />
+            <stop offset="1" stopColor={medal.glow} stopOpacity="0" />
+          </radialGradient>
+        ) : null}
       </defs>
-      {/* ribbon behind the medal */}
-      <polygon points="12,28 28,28 28,46 20,40.5 12,46" fill={"url(#" + id + "-ribbon)"} />
-      {/* outer hexagon */}
-      <polygon points="10,2 30,2 38,19 30,36 10,36 2,19" fill={"url(#" + id + "-outer)"} />
-      {/* inner hexagon */}
-      <polygon
-        points="12.5,6.5 27.5,6.5 33.5,19 27.5,31.5 12.5,31.5 6.5,19"
-        fill={"url(#" + id + "-inner)"}
-        stroke="rgba(255,255,255,0.35)"
-        strokeWidth="0.75"
+
+      {medal.glow ? <circle cx="32" cy="30" r="31" fill={"url(#" + id + "-glow)"} /> : null}
+
+      {/* ribbon tails behind the medal */}
+      <polygon points="18,45 32,48 27,72 22,66.5 15,70" fill={"url(#" + id + "-ribbon)"} />
+      <polygon points="46,45 32,48 37,72 42,66.5 49,70" fill={medal.ribbonDark} />
+
+      {/* outer disc, scalloped ring, inner disc */}
+      <circle
+        cx="32"
+        cy="30"
+        r="23"
+        fill={"url(#" + id + "-outer)"}
+        stroke="#fff"
+        strokeWidth="2"
       />
+      <polygon points={SCALLOP} fill="rgba(255,255,255,0.9)" />
+      <circle
+        cx="32"
+        cy="30"
+        r="14"
+        fill={"url(#" + id + "-inner)"}
+        stroke="rgba(255,255,255,0.7)"
+        strokeWidth="0.8"
+      />
+      <ellipse cx="32" cy="21" rx="9" ry="4" fill="rgba(255,255,255,0.22)" />
+
       <text
-        x="20"
-        y="26"
+        x="32"
+        y="38.5"
         textAnchor="middle"
-        fontSize="19"
+        fontSize="23"
         fontWeight="900"
-        fill={medal.num}
+        fill="#fff"
+        stroke={medal.numStroke}
+        strokeWidth="3"
+        strokeLinejoin="round"
+        paintOrder="stroke"
         style={{ fontFamily: "inherit" }}
       >
         {rank}
       </text>
+
+      {medal.sparkle ? (
+        <>
+          <path d={SPARK} fill="#fff" transform="translate(8 14)" />
+          <path d={SPARK} fill="#fff" transform="translate(57 10) scale(0.7)" />
+          <path d={SPARK} fill="#fff" transform="translate(55 50) scale(0.8)" />
+          <path d={SPARK} fill="#fff" transform="translate(9 52) scale(0.6)" />
+        </>
+      ) : null}
     </svg>
   );
 }
@@ -189,11 +260,12 @@ export function GameCard({
         className="card-shade pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/60 via-black/20 to-transparent md:h-1/2 md:from-black/70 md:via-black/25"
       />
       {rank ? (
-        medal ? (
-          <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 z-10">
-            <RankMedal rank={rank} medal={medal} slug={game.slug} />
-          </span>
-        ) : null
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0.5 top-0.5 z-10 md:left-1 md:top-1"
+        >
+          {medal ? <RankMedal rank={rank} medal={medal} slug={game.slug} /> : null}
+        </span>
       ) : null}
       <FavoriteButton slug={game.slug} title={game.title} />
       <div className="z-[1] flex flex-col gap-1.5 p-3 pt-12 md:p-2.5 md:pt-10">

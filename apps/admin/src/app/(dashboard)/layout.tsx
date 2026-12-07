@@ -14,7 +14,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     <div className="flex min-h-dvh">
       {/* Desktop sidebar */}
       <aside className="hidden w-60 shrink-0 border-r border-border lg:block">
-        <div className="scroll-row sticky top-0 flex h-dvh flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 py-4">
+        <div className="sticky top-0 flex h-dvh flex-col gap-3 overflow-y-auto overflow-x-hidden px-3 py-4 [scrollbar-width:thin] [scrollbar-color:rgb(128_128_128/0.45)_transparent]">
           <Logo className="h-9 px-3" />
           <div className="mt-2">
             <AdminNav />

@@ -15,6 +15,7 @@ import {
   Smartphone,
   Sparkles,
   Tag,
+  Trophy,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -24,6 +25,7 @@ const items: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/overview", label: "Overview", icon: LayoutDashboard },
   { href: "/moderation", label: "Moderation", icon: ShieldCheck },
   { href: "/games", label: "Games", icon: Gamepad2 },
+  { href: "/ranking", label: "Ranking", icon: Trophy },
   { href: "/homepage", label: "Homepage", icon: Images },
   { href: "/ads", label: "Ads Manager", icon: Megaphone },
   { href: "/blog", label: "Blog", icon: Newspaper },

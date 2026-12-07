@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CategoryGrid } from "@/components/game/CategoryGrid";
+import { CollectionTiles } from "@/components/home/CollectionTiles";
 import { Pagination } from "@/components/game/Pagination";
 import { JsonLd } from "@/components/site/JsonLd";
 import { getCategoryTiles } from "@/lib/category-tiles";
@@ -86,6 +87,14 @@ async function CategoriesContent({ searchParams }: { searchParams: SearchParams 
   return (
     <>
       <JsonLd data={jsonLd} />
+      {page === 1 ? (
+        <>
+          <Suspense fallback={null}>
+            <CollectionTiles />
+          </Suspense>
+          <h2 className="mb-3 text-lg font-semibold">Categories</h2>
+        </>
+      ) : null}
       <CategoryGrid
         tiles={tiles}
         page={page}

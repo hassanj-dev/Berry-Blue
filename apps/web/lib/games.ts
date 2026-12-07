@@ -134,6 +134,37 @@ export async function getShelf(shelf: ShelfName, limit = 8): Promise<Game[]> {
   }
 }
 
+// ---------- Admin-picked games for a homepage shelf ----------
+
+async function loadShelfPicks(shelf: string): Promise<Game[]> {
+  "use cache";
+  cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+  cacheTag("games");
+
+  const supabase = createPublicClient();
+
+  const { data, error } = await supabase
+    .from("shelf_picks")
+    .select(`position, games!inner(${GAME_COLUMNS})`)
+    .eq("shelf", shelf)
+    .eq("games.is_published", true)
+    .order("position");
+
+  if (error) throw new Error(`getShelfPicks(${shelf}) failed: ${error.message}`);
+
+  return parseRows((data ?? []).map((row) => (row as { games: unknown }).games));
+}
+
+// Order = the order the admin set. Empty list when nothing is picked (or the table is missing).
+export async function getShelfPicks(shelf: string): Promise<Game[]> {
+  try {
+    return await loadShelfPicks(shelf);
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
 // ---------- All games (sort + filters + pagination) ----------
 
 export type GamesPage = {

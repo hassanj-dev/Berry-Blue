@@ -10,7 +10,14 @@ import {
   Volleyball,
   type LucideIcon,
 } from "lucide-react";
-import { getCategoryGames, getShelf, getTagGames, type Game, type ShelfName } from "@/lib/games";
+import {
+  getCategoryGames,
+  getShelf,
+  getShelfPicks,
+  getTagGames,
+  type Game,
+  type ShelfName,
+} from "@/lib/games";
 import { HOME_TRENDING_LIMIT } from "@/lib/home";
 import { getHomeTrending } from "@/lib/home-trending";
 
@@ -46,7 +53,7 @@ export const TRENDING_NOW: HomeSectionConfig = {
   icon: TrendingUp,
   iconClass: "text-muted",
   count: SECTION_GAME_COUNT,
-  href: "/games?sort=trending",
+  href: "/collections/trending",
   // Same arguments as the slider and the featured block, so all three share one cached list.
   // HOME_TRENDING_LIMIT (lib/home.ts) must be big enough: slider + featured + 12 for this row.
   source: { kind: "shelf", shelf: "trending", fetch: HOME_TRENDING_LIMIT },
@@ -59,7 +66,7 @@ export const NEW_GAMES: HomeSectionConfig = {
   icon: Clock,
   iconClass: "text-muted",
   count: SECTION_GAME_COUNT,
-  href: "/games?sort=new",
+  href: "/collections/new",
   source: { kind: "shelf", shelf: "new", fetch: SECTION_GAME_COUNT },
 };
 
@@ -169,7 +176,7 @@ export const SPORTS_GAMES: HomeSectionConfig = {
 };
 
 // The games of one section. Every call below is already cached in lib/games.ts.
-export async function getSectionGames(section: HomeSectionConfig): Promise<Game[]> {
+async function getAutoSectionGames(section: HomeSectionConfig): Promise<Game[]> {
   const { source } = section;
 
   if (source.kind === "shelf") {
@@ -195,4 +202,19 @@ export async function getSectionGames(section: HomeSectionConfig): Promise<Game[
   }
 
   return games.sort((a, b) => b.playCount - a.playCount).slice(0, section.count);
+}
+
+// Admin picks (Admin > Categories > Homepage shelves) come first, then the automatic games.
+export async function getSectionGames(section: HomeSectionConfig): Promise<Game[]> {
+  // "Trending now" already puts its picks first (lib/home-trending.ts).
+  if (section.id === "trending") return getAutoSectionGames(section);
+
+  const [picks, auto] = await Promise.all([
+    getShelfPicks(section.id),
+    getAutoSectionGames(section),
+  ]);
+  if (picks.length === 0) return auto;
+
+  const picked = new Set(picks.map((game) => game.id));
+  return [...picks, ...auto.filter((game) => !picked.has(game.id))].slice(0, section.count);
 }

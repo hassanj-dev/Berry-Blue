@@ -16,7 +16,7 @@ export async function HomeFeatured() {
       title="Featured games"
       icon={Star}
       iconClass="text-muted"
-      href="/games?sort=trending"
+      href="/collections/featured"
     >
       <FeaturedBlock games={pool} />
     </SectionFrame>

@@ -6,6 +6,7 @@ import {
   type Game as BaseGame,
 } from "@berryblue/shared";
 import { PAGE_SIZE, type GamesFilters, type SortName } from "@/lib/games-query";
+import { parseFaq, type FaqItem } from "@/lib/game-guide";
 import { createPublicClient } from "@/lib/supabase/public";
 import { findTagCategories, searchTagCandidates } from "@/lib/tag-categories";
 
@@ -20,6 +21,9 @@ export type Game = BaseGame & {
   dislikeCount: number;
   // Square image for phones, null = use thumbnailUrl.
   mobileThumbnailUrl: string | null;
+  // SEO guide written in the admin (see GameGuide.tsx).
+  howToPlay: string;
+  faq: FaqItem[];
 };
 
 const SORT_COLUMN = {
@@ -30,11 +34,11 @@ const SORT_COLUMN = {
 } as const;
 
 const GAME_COLUMNS =
-  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, mobile_thumbnail_url, preview_url, embed_url, tags, devices, provider, created_at, play_count, like_count, dislike_count, categories!category_id(slug)";
+  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, mobile_thumbnail_url, preview_url, embed_url, tags, devices, provider, created_at, how_to_play, faq, play_count, like_count, dislike_count, categories!category_id(slug)";
 
 // "!inner" means: only games whose category matches the filter.
 const GAME_COLUMNS_INNER =
-  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, mobile_thumbnail_url, preview_url, embed_url, tags, devices, provider, created_at, play_count, like_count, dislike_count, categories!category_id(slug), game_categories!inner(categories!inner(slug))";
+  "id, slug, title, description, meta_title, meta_description, thumb_focus_x, thumbnail_url, mobile_thumbnail_url, preview_url, embed_url, tags, devices, provider, created_at, how_to_play, faq, play_count, like_count, dislike_count, categories!category_id(slug), game_categories!inner(categories!inner(slug))";
 
 const SLUG_PATTERN = /^[a-z0-9-]+$/;
 
@@ -54,6 +58,8 @@ function parseRow(row: unknown) {
       playCount: Number(r.play_count) || 0,
       likeCount: Number(r.like_count) || 0,
       dislikeCount: Number(r.dislike_count) || 0,
+      howToPlay: typeof r.how_to_play === "string" ? r.how_to_play : "",
+      faq: parseFaq(r.faq),
       mobileThumbnailUrl:
         typeof r.mobile_thumbnail_url === "string" && r.mobile_thumbnail_url
           ? r.mobile_thumbnail_url

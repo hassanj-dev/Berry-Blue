@@ -19,6 +19,7 @@ export default function robots(): MetadataRoute.Robots {
         "/favorites",
         "/pwa-icon",
         "/embed/",
+        "/room/",
         "/offline.html",
         "/*?*sort=",
         "/*?*device=",

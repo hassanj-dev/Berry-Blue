@@ -18,6 +18,8 @@ import { GameVotes } from "@/components/game/GameVotes";
 import { t } from "@/i18n";
 import { JsonLd } from "@/components/site/JsonLd";
 import { getGameBySlug, getRelatedGames, type Game } from "@/lib/games";
+import { GameGuide } from "@/components/game/GameGuide";
+import { faqJsonLd } from "@/lib/game-guide";
 import { siteConfig } from "@/lib/site";
 
 // Structured data for search engines: tells them this page is a free game that is played in the browser.
@@ -202,6 +204,7 @@ async function GameContent({ params }: { params: Params }) {
         <div className="flex min-w-0 flex-col gap-5 sm:gap-8 md:gap-10">
           <JsonLd data={gameJsonLd(game)} />
           <JsonLd data={breadcrumbJsonLd(game)} />
+          {game.faq.length > 0 && <JsonLd data={faqJsonLd(game.faq)} />}
 
           <GamePlayer
             gameId={game.id}
@@ -348,6 +351,8 @@ async function GameContent({ params }: { params: Params }) {
               </ul>
             </div>
           </section>
+
+          <GameGuide howToPlay={game.howToPlay} faq={game.faq} />
 
           {/* One ad, well below the player and its buttons (Google asks for 150px or more from the game). */}
           <AdSlot zone="game-below" />

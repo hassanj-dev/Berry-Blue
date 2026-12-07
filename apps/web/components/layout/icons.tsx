@@ -16,6 +16,7 @@ import {
   Sparkles,
   Sun,
   ThumbsUp,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 
@@ -34,7 +35,8 @@ export type IconName =
   | "book"
   | "help"
   | "shield"
-  | "file";
+  | "file"
+  | "users";
 
 const icons: Record<IconName, LucideIcon> = {
   home: House,
@@ -52,6 +54,7 @@ const icons: Record<IconName, LucideIcon> = {
   help: CircleHelp,
   shield: ShieldCheck,
   file: FileText,
+  users: Users,
 };
 
 type IconProps = { name: IconName; size?: number; filled?: boolean; strokeWidth?: number };

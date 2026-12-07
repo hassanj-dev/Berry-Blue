@@ -9,6 +9,7 @@ import { TagPicker, type TagOption } from "@/components/TagPicker";
 import { cn } from "@/lib/cn";
 import { updateGame, type EditGameState } from "@/lib/games-actions";
 import { AiEnhancePanel } from "@/components/AiEnhancePanel";
+import { GameGuideEditor } from "@/components/GameGuideEditor";
 import { MobileImagePanel } from "@/components/MobileImagePanel";
 import { ThumbnailAiPanel } from "@/components/ThumbnailAiPanel";
 
@@ -540,6 +541,15 @@ export function GameEditForm({
                 className={textareaClass}
               />
             </label>
+            <GameGuideEditor
+              gameId={game.id}
+              title={title}
+              description={description}
+              tags={game.tags}
+              categoryNames={pickedCats
+                .map((id) => categories.find((c) => c.id === id)?.name ?? "")
+                .filter(Boolean)}
+            />
           </Card>
 
           <Card className="flex flex-col gap-4">

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Bell,
   Flag,
   Gamepad2,
   Image as ImageIcon,
@@ -28,6 +29,7 @@ const items: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/ranking", label: "Ranking", icon: Trophy },
   { href: "/homepage", label: "Homepage", icon: Images },
   { href: "/ads", label: "Ads Manager", icon: Megaphone },
+  { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/blog", label: "Blog", icon: Newspaper },
   { href: "/providers", label: "Providers", icon: Plug },
   { href: "/categories", label: "Categories", icon: Shapes },

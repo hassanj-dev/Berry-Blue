@@ -20,6 +20,7 @@ const staticPaths = [
   "/collections/new",
   "/collections/top-10",
   "/guides",
+  "/room",
   "/blog",
   "/faqs",
   "/about",

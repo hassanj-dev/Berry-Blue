@@ -48,3 +48,56 @@ self.addEventListener("fetch", (event) => {
     }),
   );
 });
+
+// ---------- Web Push ----------
+// The server sends { title, body, url, image?, tag? } as JSON.
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+
+  const title = typeof data.title === "string" && data.title ? data.title : "BerryBlue";
+  const options = {
+    body: typeof data.body === "string" ? data.body : "",
+    icon: "/brand/pwa-192.png",
+    badge: "/brand/pwa-192.png",
+    tag: typeof data.tag === "string" ? data.tag : undefined,
+    data: { url: typeof data.url === "string" ? data.url : "/" },
+  };
+  if (typeof data.image === "string" && data.image.startsWith("https://"))
+    options.image = data.image;
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+
+  // Only addresses on this site are opened, whatever the message says.
+  let target = new URL("/", self.location.origin);
+  try {
+    const wanted = new URL(
+      event.notification.data && event.notification.data.url,
+      self.location.origin,
+    );
+    if (wanted.origin === self.location.origin) target = wanted;
+  } catch {
+    // keep the home page
+  }
+
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      for (const client of windows) {
+        if (new URL(client.url).origin === self.location.origin && "focus" in client) {
+          return client
+            .focus()
+            .then((focused) => ("navigate" in focused ? focused.navigate(target.href) : focused));
+        }
+      }
+      return self.clients.openWindow(target.href);
+    }),
+  );
+});

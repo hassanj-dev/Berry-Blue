@@ -12,7 +12,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://*.supabase.co https://*.sentry.io",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.sentry.io",
   "frame-src 'self' https:",
   "media-src 'self' blob: https:",
   "worker-src 'self' blob:",

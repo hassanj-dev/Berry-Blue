@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Rubik } from "next/font/google";
 import { CookieConsent } from "@/components/layout/CookieConsent";
+import { PushPrompt } from "@/components/layout/PushPrompt";
 import { ServiceWorkerRegister } from "@/components/layout/ServiceWorkerRegister";
 import { siteConfig } from "@/lib/site";
 import { themeInitScript } from "@/lib/theme-script";
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <ServiceWorkerRegister />
         <CookieConsent />
+        <PushPrompt />
       </body>
       {siteConfig.indexable && <GoogleTagManager gtmId="GTM-K2GJ4MMK" />}
     </html>

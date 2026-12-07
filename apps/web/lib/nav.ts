@@ -8,6 +8,7 @@ export const mainNav: NavItem[] = [
   { href: "/", labelKey: "nav.home", icon: "home" },
   { href: "/games", labelKey: "nav.games", icon: "grid" },
   { href: "/search", labelKey: "nav.search", icon: "search" },
+  { href: "/room", labelKey: "nav.multiplayer", icon: "users" },
   { href: "/favorites", labelKey: "nav.favorites", icon: "heart" },
 ];
 

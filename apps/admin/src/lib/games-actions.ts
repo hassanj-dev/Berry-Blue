@@ -14,6 +14,8 @@ import {
   thumbnailImage,
   uploadPreviewVideo,
 } from "@/lib/image-upload";
+import { textToFaq } from "@/lib/faq-text";
+import { notifyNewGame } from "@/lib/push-send";
 import { refreshSite } from "@/lib/refresh-site";
 import { createSecretClient } from "@/lib/supabase/secret";
 
@@ -55,6 +57,9 @@ export async function setPublished(formData: FormData) {
     console.error("set_game_published failed:", error.message);
     throw new Error("Could not update the game.");
   }
+
+  // Tell the subscribers once. Never throws.
+  if (parsed.data.published === "true") await notifyNewGame(parsed.data.gameId);
 }
 
 // ---------- Edit a game (title, description, SEO fields, thumbnail, preview video) ----------
@@ -242,6 +247,26 @@ export async function updateGame(_prev: EditGameState, formData: FormData): Prom
     .eq("id", input.gameId);
   if (focusError) console.error("thumb_focus_x update failed:", focusError.message);
 
+  // How to play + FAQ for the game page. Only saved when the form loaded the saved text first,
+  // so a failed load can never wipe an existing guide.
+  if (text(formData, "guideLoaded") === "1") {
+    const howToPlay = text(formData, "howToPlay").trim();
+    const faq = textToFaq(text(formData, "faqText"));
+    if (howToPlay.length > 2000) {
+      return { error: "The game was saved, but How to play is too long (2000 max)." };
+    }
+    if ("error" in faq) return { error: "The game was saved, but the FAQ was not. " + faq.error };
+
+    const { error: guideError } = await supabase
+      .from("games")
+      .update({ how_to_play: howToPlay, faq: faq.items })
+      .eq("id", input.gameId);
+    if (guideError) {
+      console.error("guide update failed:", guideError.message);
+      return { error: "The game was saved, but How to play and FAQ could not be saved." };
+    }
+  }
+
   // Saving an edit takes a game out of Pending (it is then under Uploaded).
   const { error: reviewError } = await supabase
     .from("games")
@@ -307,6 +332,9 @@ export async function updateGame(_prev: EditGameState, formData: FormData): Prom
   revalidatePath(`/games/${input.gameId}`);
   if (publish) revalidatePath("/overview");
   await refreshSite(["games"]);
+
+  // Tell the subscribers once. Never throws.
+  if (publish && !publishFailed) await notifyNewGame(input.gameId);
 
   if (publishFailed) {
     return { error: "The game was saved, but it could not be published. Press Publish again." };

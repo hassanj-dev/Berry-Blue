@@ -594,3 +594,111 @@ html[data-low-internet] .rise-in {
   }
 }
 /* ==== card-hover-inline:end ==== */
+
+/* rb-medal-anim: animated rank medals (GameCard). Only transform and opacity change. */
+.rb-medal .rb-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rb-glow 2.4s ease-in-out infinite;
+}
+.rb-medal .rb-shine {
+  animation: rb-shine 3.8s ease-in-out infinite;
+}
+.rb-medal .rb-twinkle,
+.rb-medal .rb-gem {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.rb-medal .rb-twinkle {
+  animation: rb-twinkle 1.9s ease-in-out infinite;
+}
+.rb-medal .rb-twinkle-b {
+  animation-delay: 0.5s;
+}
+.rb-medal .rb-twinkle-c {
+  animation-delay: 1s;
+}
+.rb-medal .rb-twinkle-d {
+  animation-delay: 1.4s;
+}
+.rb-medal .rb-gem {
+  opacity: 0;
+  animation: rb-gem 2.8s ease-out infinite;
+}
+.rb-medal .rb-gem-a {
+  --dx: 30px;
+  --dy: -16px;
+  animation-delay: 0s;
+}
+.rb-medal .rb-gem-b {
+  --dx: 36px;
+  --dy: 8px;
+  animation-delay: 0.7s;
+}
+.rb-medal .rb-gem-c {
+  --dx: 24px;
+  --dy: 30px;
+  animation-delay: 1.4s;
+}
+.rb-medal .rb-gem-d {
+  --dx: 40px;
+  --dy: -2px;
+  animation-delay: 2.1s;
+}
+
+@keyframes rb-glow {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+@keyframes rb-shine {
+  0%,
+  55% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(86px);
+  }
+}
+@keyframes rb-twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.4) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25) rotate(45deg);
+  }
+}
+@keyframes rb-gem {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3) rotate(0deg);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(1) rotate(200deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-medal .rb-glow,
+  .rb-medal .rb-shine,
+  .rb-medal .rb-twinkle,
+  .rb-medal .rb-gem {
+    animation: none;
+  }
+  .rb-medal .rb-glow {
+    opacity: 0.85;
+  }
+}

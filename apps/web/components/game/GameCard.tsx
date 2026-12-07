@@ -43,8 +43,8 @@ const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFra
 const CARD_SIZES =
   "(min-width: 1280px) 16vw, (min-width: 1024px) 19vw, (min-width: 768px) 24vw, 46vw";
 
-// Ranks 1 to 3 get a round rosette medal with a ribbon (1 gold, 2 purple, 3 sunset).
-// Ranks 4 and up get no badge.
+// Ranks 1 to 3 get a round rosette medal with a ribbon (1 gold, 2 purple, 3 sunset), animated
+// with CSS only (see "rb-medal-anim" in globals.css). Ranks 4 and up get no badge.
 type Medal = {
   glow: string | null;
   outerFrom: string;
@@ -56,6 +56,8 @@ type Medal = {
   ribbonDark: string;
   numStroke: string;
   sparkle: boolean;
+  // Colours of the little crystals that fly out of the medal.
+  gems: [string, string, string];
 };
 
 const MEDALS: Record<number, Medal> = {
@@ -70,6 +72,7 @@ const MEDALS: Record<number, Medal> = {
     ribbonDark: "#E8A92B",
     numStroke: "#9A3412",
     sparkle: false,
+    gems: ["#FFF3B0", "#FFD04D", "#FFFFFF"],
   },
   2: {
     glow: "#8B5CF6",
@@ -82,6 +85,7 @@ const MEDALS: Record<number, Medal> = {
     ribbonDark: "#9F86EC",
     numStroke: "#2E1065",
     sparkle: true,
+    gems: ["#DDD6FE", "#A5F3FC", "#FFFFFF"],
   },
   3: {
     glow: "#EC4899",
@@ -94,6 +98,7 @@ const MEDALS: Record<number, Medal> = {
     ribbonDark: "#9333EA",
     numStroke: "#3B0764",
     sparkle: true,
+    gems: ["#FBCFE8", "#FDE68A", "#FFFFFF"],
   },
 };
 
@@ -112,6 +117,7 @@ const SCALLOP = (() => {
 })();
 
 const SPARK = "M0,-3.2 L0.9,-0.9 L3.2,0 L0.9,0.9 L0,3.2 L-0.9,0.9 L-3.2,0 L-0.9,-0.9Z";
+const GEM = "M0,-3.4 L2.4,0 L0,3.4 L-2.4,0Z";
 
 // The gradient ids must be unique on the whole page: the same rank can appear in two lists,
 // so the game slug is part of the id (slugs are only a-z, 0-9 and dashes).
@@ -120,7 +126,7 @@ function RankMedal({ rank, medal, slug }: { rank: number; medal: Medal; slug: st
   return (
     <svg
       viewBox="0 0 64 76"
-      className="h-[30px] w-[25px] drop-shadow-[0_2px_3px_rgba(0,0,0,0.75)] md:h-[38px] md:w-[32px]"
+      className="rb-medal h-[30px] w-[25px] overflow-visible drop-shadow-[0_2px_3px_rgba(0,0,0,0.75)] md:h-[38px] md:w-[32px]"
       aria-hidden="true"
     >
       <defs>
@@ -136,6 +142,14 @@ function RankMedal({ rank, medal, slug }: { rank: number; medal: Medal; slug: st
           <stop offset="0" stopColor={medal.ribbonFrom} />
           <stop offset="1" stopColor={medal.ribbonTo} />
         </linearGradient>
+        <linearGradient id={id + "-shine"} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#fff" stopOpacity="0" />
+          <stop offset="0.5" stopColor="#fff" stopOpacity="0.85" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <clipPath id={id + "-clip"}>
+          <circle cx="32" cy="30" r="23" />
+        </clipPath>
         {medal.glow ? (
           <radialGradient id={id + "-glow"}>
             <stop offset="0.55" stopColor={medal.glow} stopOpacity="0.9" />
@@ -144,7 +158,23 @@ function RankMedal({ rank, medal, slug }: { rank: number; medal: Medal; slug: st
         ) : null}
       </defs>
 
-      {medal.glow ? <circle cx="32" cy="30" r="31" fill={"url(#" + id + "-glow)"} /> : null}
+      {medal.glow ? (
+        <circle className="rb-glow" cx="32" cy="30" r="31" fill={"url(#" + id + "-glow)"} />
+      ) : null}
+
+      {/* crystals flying out of the medal */}
+      <g transform="translate(46 20)">
+        <path className="rb-gem rb-gem-a" d={GEM} fill={medal.gems[0]} />
+      </g>
+      <g transform="translate(50 34)">
+        <path className="rb-gem rb-gem-b" d={GEM} fill={medal.gems[1]} />
+      </g>
+      <g transform="translate(42 46)">
+        <path className="rb-gem rb-gem-c" d={GEM} fill={medal.gems[2]} />
+      </g>
+      <g transform="translate(52 26)">
+        <path className="rb-gem rb-gem-d" d={GEM} fill={medal.gems[0]} />
+      </g>
 
       {/* ribbon tails behind the medal */}
       <polygon points="18,45 32,48 27,72 22,66.5 15,70" fill={"url(#" + id + "-ribbon)"} />
@@ -170,6 +200,20 @@ function RankMedal({ rank, medal, slug }: { rank: number; medal: Medal; slug: st
       />
       <ellipse cx="32" cy="21" rx="9" ry="4" fill="rgba(255,255,255,0.22)" />
 
+      {/* light that sweeps across the medal now and then */}
+      <g clipPath={"url(#" + id + "-clip)"}>
+        <g transform="rotate(20 32 30)">
+          <rect
+            className="rb-shine"
+            x="-12"
+            y="-10"
+            width="9"
+            height="80"
+            fill={"url(#" + id + "-shine)"}
+          />
+        </g>
+      </g>
+
       <text
         x="32"
         y="38.5"
@@ -188,10 +232,18 @@ function RankMedal({ rank, medal, slug }: { rank: number; medal: Medal; slug: st
 
       {medal.sparkle ? (
         <>
-          <path d={SPARK} fill="#fff" transform="translate(8 14)" />
-          <path d={SPARK} fill="#fff" transform="translate(57 10) scale(0.7)" />
-          <path d={SPARK} fill="#fff" transform="translate(55 50) scale(0.8)" />
-          <path d={SPARK} fill="#fff" transform="translate(9 52) scale(0.6)" />
+          <g transform="translate(8 14)">
+            <path className="rb-twinkle" d={SPARK} fill="#fff" />
+          </g>
+          <g transform="translate(57 10) scale(0.7)">
+            <path className="rb-twinkle rb-twinkle-b" d={SPARK} fill="#fff" />
+          </g>
+          <g transform="translate(55 50) scale(0.8)">
+            <path className="rb-twinkle rb-twinkle-c" d={SPARK} fill="#fff" />
+          </g>
+          <g transform="translate(9 52) scale(0.6)">
+            <path className="rb-twinkle rb-twinkle-d" d={SPARK} fill="#fff" />
+          </g>
         </>
       ) : null}
     </svg>

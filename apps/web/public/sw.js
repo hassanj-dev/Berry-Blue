@@ -1,6 +1,6 @@
-// Keeps the offline page and its logo. Games, pages and API answers are never cached here,
+﻿// Keeps the offline page and its logo. Games, pages and API answers are never cached here,
 // so nobody sees old data. Change CACHE when offline.html or the logo files change.
-const CACHE = "offline-v5";
+const CACHE = "offline-v6";
 const OFFLINE_URL = "/offline.html";
 const ASSETS = ["/brand/wordmark-white.png", "/brand/wordmark-blue.png", "/icon.png"];
 
@@ -9,9 +9,7 @@ self.addEventListener("install", (event) => {
     caches
       .open(CACHE)
       .then((cache) =>
-        Promise.all(
-          [OFFLINE_URL, ...ASSETS].map((url) => cache.add(new Request(url, { cache: "reload" }))),
-        ),
+        Promise.all([OFFLINE_URL].map((url) => cache.add(new Request(url, { cache: "reload" })))),
       )
       .then(() => self.skipWaiting()),
   );
@@ -34,7 +32,17 @@ self.addEventListener("fetch", (event) => {
   // Logo files used by the offline page: cache first, network as backup.
   const url = new URL(request.url);
   if (url.origin === self.location.origin && ASSETS.includes(url.pathname)) {
-    event.respondWith(caches.match(request).then((cached) => cached ?? fetch(request)));
+    event.respondWith(
+      caches.match(request).then(
+        (cached) =>
+          cached ??
+          fetch(request).then((response) => {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put(request, copy));
+            return response;
+          }),
+      ),
+    );
     return;
   }
 

@@ -11,7 +11,7 @@ const DISMISS_KEY = "push-prompt-dismissed";
 const SYNCED_KEY = "push-last-synced";
 const SNOOZE_MS = 14 * 86_400_000;
 const RESYNC_MS = 7 * 86_400_000;
-const SHOW_AFTER_MS = 45_000;
+const SHOW_AFTER_MS = 10_000;
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
@@ -101,6 +101,8 @@ export function PushPrompt() {
   async function allow() {
     if (!PUBLIC_KEY) return;
     setPhase("working");
+    // Start waiting for the service worker now, while the permission window is open.
+    const readyPromise = navigator.serviceWorker.ready;
     try {
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
@@ -108,7 +110,10 @@ export function PushPrompt() {
         setPhase(permission === "denied" ? "blocked" : "hidden");
         return;
       }
-      const registration = await navigator.serviceWorker.ready;
+      // Show success right away; the subscription finishes in the background.
+      setPhase("done");
+      window.setTimeout(() => setPhase("hidden"), 3500);
+      const registration = await readyPromise;
       const subscription =
         (await registration.pushManager.getSubscription()) ??
         (await registration.pushManager.subscribe({
@@ -117,8 +122,6 @@ export function PushPrompt() {
         }));
       await sendToServer(subscription);
       writeNumber(SYNCED_KEY, Date.now());
-      setPhase("done");
-      window.setTimeout(() => setPhase("hidden"), 3500);
     } catch (error) {
       console.error("Push subscribe failed:", error);
       setPhase("hidden");

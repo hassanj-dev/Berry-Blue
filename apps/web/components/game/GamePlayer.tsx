@@ -79,6 +79,7 @@ export function GamePlayer({
   notice,
 }: GamePlayerProps) {
   const [playing, setPlaying] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
 
   const isFullscreen = useSyncExternalStore(
@@ -183,6 +184,7 @@ export function GamePlayer({
             sandbox={sandboxFor(embedUrl)}
             allow="fullscreen; autoplay; gamepad"
             allowFullScreen
+            onLoad={() => setLoaded(true)}
             className="absolute inset-0 size-full border-0"
           />
         ) : (
@@ -207,6 +209,19 @@ export function GamePlayer({
               </button>
             </div>
           </>
+        )}
+
+        {playing && !loaded && (
+          <div
+            aria-live="polite"
+            className="pointer-events-none absolute inset-0 z-[5] flex flex-col items-center justify-center gap-3 bg-background/70 text-sm font-medium"
+          >
+            <span
+              aria-hidden="true"
+              className="size-9 animate-spin rounded-full border-4 border-border border-t-primary motion-reduce:animate-none"
+            />
+            Loading game...
+          </div>
         )}
 
         {/* Desktop: the enter-fullscreen button sits on the player, bottom right. Phones keep it in the toolbar. */}

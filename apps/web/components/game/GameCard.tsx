@@ -1,4 +1,4 @@
-import Image, { getImageProps } from "next/image";
+﻿import Image, { getImageProps } from "next/image";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import type { Game } from "@berryblue/shared";
@@ -281,7 +281,6 @@ export function GameCard({
     picture = (
       <picture>
         <source media="(max-width: 767px)" srcSet={mobile.srcSet} sizes={sizes} />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img {...desktop} alt="" />
       </picture>
     );

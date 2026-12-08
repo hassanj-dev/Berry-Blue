@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Play } from "lucide-react";
 import Image from "next/image";
@@ -21,7 +21,7 @@ type Props = {
 // One card for one game. The preview video plays by itself on phones and tablets while the
 // card is on screen. On desktop it does not play (the thumbnail only). The thumbnail shows until the video
 // is really playing. No video link, Low Internet Mode, data saver, slow network or reduced motion:
-// the thumbnail only, and nothing is downloaded (preload="none").
+// the thumbnail only, and nothing is downloaded (preload="metadata").
 export function HeroVideoBanner({
   slug,
   title,
@@ -60,7 +60,7 @@ export function HeroVideoBanner({
         visible = entry?.isIntersecting ?? false;
         sync();
       },
-      { threshold: 0.5 },
+      { threshold: 0.5, rootMargin: "200px" },
     );
     observer.observe(box);
 
@@ -84,7 +84,7 @@ export function HeroVideoBanner({
         src={thumbnailUrl}
         alt=""
         fill
-        sizes="(min-width: 1280px) 30vw, 100vw"
+        sizes="(min-width: 1280px) 40vw, 100vw"
         className="card-thumb object-cover"
         style={{ objectPosition: `${thumbFocusX ?? 50}% 50%` }}
       />
@@ -96,7 +96,7 @@ export function HeroVideoBanner({
           muted
           loop
           playsInline
-          preload="none"
+          preload="metadata"
           disablePictureInPicture
           aria-hidden="true"
           onPlaying={() => setPlaying(true)}

@@ -1,7 +1,8 @@
-"use client";
+﻿"use client";
 
 import { X } from "lucide-react";
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -69,6 +70,13 @@ export function SidebarShell({ label, closeLabel, header, children }: Props) {
   const expanded = desktop ? !pinned && (hovered || focused) : pinned;
   const active = desktop ? expanded : pinned;
 
+  const closeAll = useCallback(() => {
+    window.clearTimeout(timer.current);
+    // Phone: close the drawer. Desktop: only fold the hover panel back to the rail (do not hide the rail).
+    if (!desktop) setSidebarOpen(false);
+    setHovered(false);
+    setFocused(false);
+  }, [desktop]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   // Phone drawer: focus moves into it when it opens and goes back to the menu button when it closes.
@@ -109,15 +117,7 @@ export function SidebarShell({ label, closeLabel, header, children }: Props) {
     }
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [active, pinned, desktop]);
-
-  function closeAll() {
-    window.clearTimeout(timer.current);
-    // Phone: close the drawer. Desktop: only fold the hover panel back to the rail (do not hide the rail).
-    if (!desktop) setSidebarOpen(false);
-    setHovered(false);
-    setFocused(false);
-  }
+  }, [active, pinned, desktop, closeAll]);
 
   function handleFocus(event: FocusEvent<HTMLElement>) {
     // Only keyboard focus opens it. A mouse click on a link must not keep it open.

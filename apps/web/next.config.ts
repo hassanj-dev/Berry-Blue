@@ -1,4 +1,4 @@
-import type { NextConfig } from "next";
+﻿import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -26,6 +26,8 @@ const nextConfig: NextConfig = {
   images: {
     // 85 is used by the game cards (sharper than the default 75).
     qualities: [75, 85],
+    minimumCacheTTL: 60 * 60 * 24 * 30,
+    unoptimized: isDev,
     remotePatterns: [
       {
         protocol: "https",

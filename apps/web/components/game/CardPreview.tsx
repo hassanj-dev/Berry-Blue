@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
 
@@ -31,7 +31,7 @@ export function CardPreview({
       const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
       if (conn?.saveData) return;
       clearTimeout(timer);
-      timer = setTimeout(() => setHovering(true), 150);
+      timer = setTimeout(() => setHovering(true), 80);
     };
     const leave = () => {
       clearTimeout(timer);

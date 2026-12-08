@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { cx, focusRing } from "@/components/site/ui";
@@ -11,7 +11,7 @@ const DISMISS_KEY = "push-prompt-dismissed";
 const SYNCED_KEY = "push-last-synced";
 const SNOOZE_MS = 14 * 86_400_000;
 const RESYNC_MS = 7 * 86_400_000;
-const SHOW_AFTER_MS = 20_000;
+const SHOW_AFTER_MS = 45_000;
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
@@ -129,9 +129,9 @@ export function PushPrompt() {
     <div
       role="region"
       aria-label="Game alerts"
-      className="fixed inset-x-3 bottom-20 z-[79] sm:inset-x-auto sm:left-4 sm:w-[22rem] lg:bottom-4 lg:left-28"
+      className="fixed inset-x-3 bottom-20 z-[79] sm:inset-x-auto sm:left-auto sm:right-4 sm:w-80 lg:bottom-4 lg:right-4"
     >
-      <div className="rounded-xl border border-border bg-surface/95 p-4 shadow-xl backdrop-blur">
+      <div className="rounded-xl border border-border bg-surface/95 p-3 shadow-xl backdrop-blur">
         {phase === "done" ? (
           <p className="text-sm font-medium">Done. We will tell you when a new game arrives.</p>
         ) : phase === "blocked" ? (
@@ -151,7 +151,7 @@ export function PushPrompt() {
                 onClick={notNow}
                 disabled={phase === "working"}
                 className={cx(
-                  "h-9 flex-1 rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground transition hover:border-brand hover:bg-brand/10 hover:text-brand active:scale-[0.98]",
+                  "h-8 flex-1 rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground transition hover:border-brand hover:bg-brand/10 hover:text-brand active:scale-[0.98]",
                   focusRing,
                 )}
               >
@@ -162,7 +162,7 @@ export function PushPrompt() {
                 onClick={allow}
                 disabled={phase === "working"}
                 className={cx(
-                  "h-9 flex-1 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary-hover active:scale-[0.98] disabled:opacity-60",
+                  "h-8 flex-1 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground transition hover:bg-primary-hover active:scale-[0.98] disabled:opacity-60",
                   focusRing,
                 )}
               >

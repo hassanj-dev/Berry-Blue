@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Maximize, Minimize, Play } from "lucide-react";
 import { iconProps } from "@/components/game/icon-style";
@@ -101,6 +101,31 @@ export function GamePlayer({
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
+
+  // Open the connection to the game's server while the visitor is still looking at the thumbnail,
+  // so the iframe starts faster after "Play". Own games (same origin) need nothing.
+  useEffect(() => {
+    let origin: string;
+    try {
+      origin = new URL(embedUrl, window.location.href).origin;
+    } catch {
+      return;
+    }
+    if (origin === window.location.origin) return;
+
+    const preconnect = document.createElement("link");
+    preconnect.rel = "preconnect";
+    preconnect.href = origin;
+    const dns = document.createElement("link");
+    dns.rel = "dns-prefetch";
+    dns.href = origin;
+    document.head.append(preconnect, dns);
+
+    return () => {
+      preconnect.remove();
+      dns.remove();
+    };
+  }, [embedUrl]);
 
   function handlePlay() {
     // On phones, go fullscreen and landscape as soon as Play is tapped.

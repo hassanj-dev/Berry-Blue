@@ -1,5 +1,4 @@
-import type { Metadata } from "next";
-import Link from "next/link";
+﻿import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ContinuePlaying } from "@/components/game/ContinuePlaying";
 import { GameShelf, GameShelfSkeleton } from "@/components/game/GameShelf";
